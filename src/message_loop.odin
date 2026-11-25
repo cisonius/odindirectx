@@ -17,7 +17,7 @@ App_State::struct{
 
 RESIZE_RENDER_TIMER :: win.UINT_PTR(1)
 
-winProc::proc "stdcall" (hwnd: win.HWND, msg: win.UINT, w: win.WPARAM, l: win.LPARAM,) -> win.LRESULT{
+winProc::proc "stdcall" (hwnd: win.HWND, msg: win.UINT, w: win.WPARAM, l: win.LPARAM) -> win.LRESULT{
     context = runtime.default_context() // Win32 calls this with the system calling convention.
     if gx.inputHandleWin32Message(msg, w, l){
         return 0

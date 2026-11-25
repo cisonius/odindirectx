@@ -5,7 +5,7 @@ import DXGI "vendor:directx/dxgi"
 import imgs "../images"
 import "core:strings"
 
-Image_Asset::struct{
+ImageAsset::struct{
     name:    string,
     texture: ^D3D11.ITexture2D,
     srv:     ^D3D11.IShaderResourceView,
@@ -15,14 +15,14 @@ Image_Asset::struct{
 
 Manager::struct{
     device:  ^D3D11.IDevice,
-    images:  [dynamic]Image_Asset,
+    images:  [dynamic]ImageAsset,
 }
 
 init::proc(device: ^D3D11.IDevice) -> Manager{
     return Manager{device = device}
 }
 
-load_png::proc(manager: ^Manager, resource_name: string){
+loadPng::proc(manager: ^Manager, resource_name: string){
     for asset in manager.images {
         if asset.name == resource_name {
             return
@@ -64,7 +64,7 @@ load_png::proc(manager: ^Manager, resource_name: string){
     name_copy, err := strings.clone(resource_name)
     assert(err == nil, "Failed to store image resource name")
 
-    append(&manager.images, Image_Asset{
+    append(&manager.images, ImageAsset{
         name = name_copy,
         texture = texture,
         srv = srv,
@@ -73,20 +73,20 @@ load_png::proc(manager: ^Manager, resource_name: string){
     })
 }
 
-get_srv::proc(manager: ^Manager, resource_name: string) -> ^D3D11.IShaderResourceView{
-    index := find_image_index(manager, resource_name)
+getSrv::proc(manager: ^Manager, resource_name: string) -> ^D3D11.IShaderResourceView{
+    index := findImageIndex(manager, resource_name)
     return manager.images[index].srv
 }
 
-get_dimensions::proc(manager: ^Manager, resource_name: string) -> (width, height: u32){
-    index := find_image_index(manager, resource_name)
+getDimensions::proc(manager: ^Manager, resource_name: string) -> (width, height: u32){
+    index := findImageIndex(manager, resource_name)
     asset := manager.images[index]
     return asset.width, asset.height
 }
 
-find_image_index::proc(manager: ^Manager, resource_name: string) -> int{
-    for index in 0..<len(manager.images) {
-        if manager.images[index].name == resource_name {
+findImageIndex::proc(manager: ^Manager, resource_name: string) -> int{
+    for index in 0..<len(manager.images){
+        if manager.images[index].name == resource_name{
             return index
         }
     }
@@ -94,11 +94,11 @@ find_image_index::proc(manager: ^Manager, resource_name: string) -> int{
 }
 
 destroy::proc(manager: ^Manager){
-    for &asset in manager.images {
-        if asset.srv != nil {
+    for &asset in manager.images{
+        if asset.srv != nil{
             asset.srv->Release()
         }
-        if asset.texture != nil {
+        if asset.texture != nil{
             asset.texture->Release()
         }
         delete(asset.name)

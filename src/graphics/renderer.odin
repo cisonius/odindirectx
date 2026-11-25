@@ -60,7 +60,7 @@ Renderer::struct{
     frame_index: u64,
 }
 
-Viewport_Constants :: struct{
+Viewport_Constants::struct{
     viewport_size: [2]f32,
     logical_size:  [2]f32,
 }
@@ -80,7 +80,7 @@ init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
     return renderer
 }
 
-createAlphaBlend::proc(renderer: ^Renderer) {
+createAlphaBlend::proc(renderer: ^Renderer){
     desc := D3D11.BLEND_DESC{
         RenderTarget = [8]D3D11.RENDER_TARGET_BLEND_DESC{
             {BlendEnable = win.TRUE, SrcBlend = .SRC_ALPHA, DestBlend = .INV_SRC_ALPHA, BlendOp = .ADD,
@@ -189,7 +189,7 @@ drawMesh::proc(renderer: ^Renderer, mesh: ^Mesh){
     stride := u32(size_of(Vertex))
     offset: u32 = 0
 
-    renderer.device_context->IASetVertexBuffers(0, 1, &mesh.vertex_buffer, &stride, &offset,)
+    renderer.device_context->IASetVertexBuffers(0, 1, &mesh.vertex_buffer, &stride, &offset)
     renderer.device_context->IASetPrimitiveTopology(mesh.topology)
 
     if mesh.index_buffer != nil && mesh.index_count > 0{
@@ -217,8 +217,8 @@ draw::proc(renderer: ^Renderer, meshes: []Mesh, assets: ^asset.Manager){
     rect := Rect2D{100, 100, 100, 100, {250, 250 , 0, 1}}
     queueRect(renderer, rect)
 
-    baltimore_srv := asset.get_srv(assets, "BALTIMORE_PNG")
-    image_width, image_height := asset.get_dimensions(assets, "BALTIMORE_PNG")
+    baltimore_srv := asset.getSrv(assets, "BALTIMORE_PNG")
+    image_width, image_height := asset.getDimensions(assets, "BALTIMORE_PNG")
     display_width: f32 = 300
     display_height := display_width * f32(image_height) / f32(image_width)
     baltimore_rect := Rect2D{x = 850, y = 100, width = display_width, height = display_height}
@@ -259,7 +259,7 @@ resizeViewport::proc(renderer: ^Renderer, width, height: u32){
     assert(hr >= 0, "Failed to get resized swap chain back buffer")
     defer back_buffer->Release()
 
-    hr = renderer.device->CreateRenderTargetView(back_buffer, nil, &renderer.render_target,)
+    hr = renderer.device->CreateRenderTargetView(back_buffer, nil, &renderer.render_target)
     assert(hr >= 0, "Failed to create resized render target view")
 
     bindRenderTarget(renderer)
@@ -275,7 +275,6 @@ updateViewportBuffer::proc(renderer: ^Renderer, width, height: u32){
 
     renderer.device_context->UpdateSubresource(transmute(^D3D11.IResource)renderer.viewport_buffer, 0, nil, &constants, 0, 0)
 }
-
 
 destroy::proc(renderer: ^Renderer){
     if renderer.rectangle_vertex_buffer != nil{

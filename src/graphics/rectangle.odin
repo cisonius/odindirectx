@@ -2,7 +2,7 @@ package graphics
 
 import D3D11 "vendor:directx/d3d11"
 
-Rect2D :: struct{
+Rect2D::struct{
     x, y, width, height: f32,
     color: [4]f32,
 }
@@ -43,16 +43,16 @@ queueTexturedRect::proc(renderer: ^Renderer, texture: ^D3D11.IShaderResourceView
 }
 
 appendRectangleVertices::proc(renderer: ^Renderer, vertices: []Vertex, texture: ^D3D11.IShaderResourceView){
-    if len(vertices) == 0 {
+    if len(vertices) == 0{
         return
     }
 
     needs_new_batch := len(renderer.rectangle_batches) == 0
-    if !needs_new_batch {
+    if !needs_new_batch{
         last_index := len(renderer.rectangle_batches) - 1
         last := &renderer.rectangle_batches[last_index]
 
-        if texture != nil {
+        if texture != nil{
             if last.texture != nil && last.texture != texture {
                 needs_new_batch = true
             } else {
@@ -63,7 +63,7 @@ appendRectangleVertices::proc(renderer: ^Renderer, vertices: []Vertex, texture: 
         }
     }
 
-    if needs_new_batch {
+    if needs_new_batch{
         append(&renderer.rectangle_batches, Rectangle_Batch{
             first_vertex = u32(len(renderer.rectangle_vertices)),
             texture = texture,

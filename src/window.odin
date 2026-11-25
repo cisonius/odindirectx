@@ -25,7 +25,7 @@ runWindow::proc(title: string, width, height: i32, title_bar_color: i32 = 0, win
 
     assets := asset.init(renderer.device)
     defer asset.destroy(&assets)
-    asset.load_png(&assets, "BALTIMORE_PNG")
+    asset.loadPng(&assets, "BALTIMORE_PNG")
 
     tri_mesh, quad_mesh := createDemoMeshes(&renderer)
     defer gx.destroyMesh(&tri_mesh)
@@ -73,7 +73,7 @@ createWindow::proc(title: string, width, height: i32, title_bar_color, windowed_
     title_wide_length := utf16.encode_string(title_wide[:len(title)], title)
     title_wide[title_wide_length] = 0
 
-    hwnd = win.CreateWindowW(win.L(WINDOW_CLASS), cstring16(raw_data(title_wide)), style, x, y, window_width, window_height, nil, nil, instance, nil,)
+    hwnd = win.CreateWindowW(win.L(WINDOW_CLASS), cstring16(raw_data(title_wide)), style, x, y, window_width, window_height, nil, nil, instance, nil)
     assert(hwnd != nil, "Failed to create window")
 
     if windowed_mode == 0{
