@@ -4,7 +4,6 @@ import win "core:sys/windows"
 import D3D11 "vendor:directx/d3d11"
 import DXGI "vendor:directx/dxgi"
 import asset "../assets"
-import "core:unicode/utf16"
 
 CLEAR_COLOR :: [4]f32{0.05, 0.08, 0.12, 1.0}
 LOGICAL_SIZE :: [2]f32{1920, 1080}
@@ -226,7 +225,6 @@ draw::proc(renderer: ^Renderer, meshes: []Mesh, assets: ^asset.Manager){
     queueTexturedRect(renderer, baltimore_srv, baltimore_rect)
     
     drawSimpleText(renderer, "Hi", 32, 100, 260)
-    drawFpsTracker(renderer)
 
     drawRectangleBatch(renderer)
     for texture in renderer.simple_text_transient_textures {
@@ -234,6 +232,8 @@ draw::proc(renderer: ^Renderer, meshes: []Mesh, assets: ^asset.Manager){
     }
     clear(&renderer.simple_text_transient_textures)
     evictUnusedSimpleText(renderer)
+
+    overlay(renderer)
 
     presentFrame(renderer)
 }

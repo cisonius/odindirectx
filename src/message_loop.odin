@@ -6,9 +6,13 @@ import win "core:sys/windows"
 import "base:runtime"
 
 App_State::struct{
+    hwnd: win.HWND,
     renderer: ^gx.Renderer,
     meshes:   []gx.Mesh,
     assets:   ^asset.Manager,
+    fullscreen: bool,
+    windowed_style: win.LONG_PTR,
+    windowed_rect: win.RECT,
 }
 
 RESIZE_RENDER_TIMER :: win.UINT_PTR(1)
@@ -68,6 +72,13 @@ runMessageLoop::proc(state: ^App_State){
 
         if !running{
             break
+        }
+
+        if gx.wasKeyPressed(u32(win.VK_F11)) {
+            toggleFullscreen(state.hwnd, state)
+        }
+        if gx.wasKeyPressed(u32(win.VK_ESCAPE)){
+            win.PostQuitMessage(0)
         }
 
         //handleInput(&game)

@@ -2,6 +2,7 @@ package graphics
 
 import "core:fmt"
 import "core:time"
+import DXGI "vendor:directx/dxgi"
 
 FPS_UPDATE_INTERVAL_NS :: 500_000_000
 
@@ -13,6 +14,11 @@ FPS_Tracker::struct {
 }
 
 fps_tracker: FPS_Tracker
+
+overlay::proc(renderer: ^Renderer){
+    drawFpsTracker(renderer)
+    drawScreenResTracker(renderer)
+}
 
 drawFpsTracker::proc(renderer: ^Renderer) {
     now := time.tick_now()
@@ -33,4 +39,12 @@ drawFpsTracker::proc(renderer: ^Renderer) {
     label := fmt.aprintf("FPS: %d", fps_tracker.fps)
     defer delete(label)
     drawSimpleText(renderer, label, 24, 20, 20)
+}
+
+drawScreenResTracker :: proc(renderer: ^Renderer) {
+    desc: DXGI.SWAP_CHAIN_DESC
+    if renderer.swapchain->GetDesc(&desc) == 0 {
+        label := fmt.tprintf("Resolution: %dx%d", desc.BufferDesc.Width, desc.BufferDesc.Height)
+        drawSimpleText(renderer, label, 24, 20, 54)
+    }
 }
