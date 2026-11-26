@@ -4,12 +4,14 @@ import gx "graphics"
 import asset "assets"
 import win "core:sys/windows"
 import "base:runtime"
+import game "game"
 
 App_State::struct{
     hwnd: win.HWND,
     renderer: ^gx.Renderer,
     meshes:   []gx.Mesh,
     buttons:  []gx.Button,
+    button_input: gx.Button_Input_State,
     assets:   ^asset.Manager,
     fullscreen: bool,
     windowed_style: win.LONG_PTR,
@@ -80,6 +82,13 @@ runMessageLoop::proc(state: ^App_State){
         }
         if gx.wasKeyPressed(u32(win.VK_ESCAPE)){
             win.PostQuitMessage(0)
+        }
+
+        client_rect: win.RECT
+        if win.GetClientRect(state.hwnd, &client_rect) != win.FALSE{
+            client_width := u32(client_rect.right - client_rect.left)
+            client_height := u32(client_rect.bottom - client_rect.top)
+            gx.handleButtonInput(state.buttons, &state.button_input, &game.global_state, client_width, client_height)
         }
 
         //handleInput(&game)

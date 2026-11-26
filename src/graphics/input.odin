@@ -2,7 +2,7 @@ package graphics
 
 import win "core:sys/windows"
 
-Mouse_Button::enum u16{
+MouseButton::enum u16{
     Left,
     Right,
     Middle,
@@ -10,7 +10,7 @@ Mouse_Button::enum u16{
     X2,
 }
 
-Input_State::struct{
+InputState::struct{
     keys_down:       [256]bool,
     keys_pressed:    [256]bool,
     keys_released:   [256]bool,
@@ -26,7 +26,7 @@ Input_State::struct{
     text_count:      int,
 }
 
-input_state: Input_State
+input_state: InputState
 
 inputBeginFrame::proc(){
     for key in 0..<256{
@@ -83,21 +83,27 @@ inputHandleWin32Message::proc(msg: win.UINT, w: win.WPARAM, l: win.LPARAM) -> bo
         return true
 
     case win.WM_LBUTTONDOWN:
+        updateMousePositionFromLParam(l)
         setMouseButton(.Left, true)
         return true
     case win.WM_LBUTTONUP:
+        updateMousePositionFromLParam(l)
         setMouseButton(.Left, false)
         return true
     case win.WM_RBUTTONDOWN:
+        updateMousePositionFromLParam(l)
         setMouseButton(.Right, true)
         return true
     case win.WM_RBUTTONUP:
+        updateMousePositionFromLParam(l)
         setMouseButton(.Right, false)
         return true
     case win.WM_MBUTTONDOWN:
+        updateMousePositionFromLParam(l)
         setMouseButton(.Middle, true)
         return true
     case win.WM_MBUTTONUP:
+        updateMousePositionFromLParam(l)
         setMouseButton(.Middle, false)
         return true
     case win.WM_XBUTTONDOWN:
@@ -134,15 +140,15 @@ wasKeyReleased::proc(key: u32) -> bool{
     return key < 256 && input_state.keys_released[key]
 }
 
-isMouseButtonDown::proc(button: Mouse_Button) -> bool{
+isMouseButtonDown::proc(button: MouseButton) -> bool{
     return input_state.mouse_down[int(button)]
 }
 
-wasMouseButtonPressed::proc(button: Mouse_Button) -> bool{
+wasMouseButtonPressed::proc(button: MouseButton) -> bool{
     return input_state.mouse_pressed[int(button)]
 }
 
-wasMouseButtonReleased::proc(button: Mouse_Button) -> bool{
+wasMouseButtonReleased::proc(button: MouseButton) -> bool{
     return input_state.mouse_released[int(button)]
 }
 
@@ -166,7 +172,7 @@ typedCharacters::proc() -> []u16{
     return input_state.text[:input_state.text_count]
 }
 
-setMouseButton::proc(button: Mouse_Button, down: bool){
+setMouseButton::proc(button: MouseButton, down: bool){
     index := int(button)
     if down{
         if !input_state.mouse_down[index]{
@@ -178,7 +184,13 @@ setMouseButton::proc(button: Mouse_Button, down: bool){
     input_state.mouse_down[index] = down
 }
 
-xButtonFromWParam::proc(w: win.WPARAM) -> Mouse_Button{
+updateMousePositionFromLParam::proc(l: win.LPARAM){
+    input_state.mouse_x = i32(i16(win.LOWORD(l)))
+    input_state.mouse_y = i32(i16(win.HIWORD(l)))
+    input_state.mouse_position_initialized = true
+}
+
+xButtonFromWParam::proc(w: win.WPARAM) -> MouseButton{
     if win.HIWORD(w) == 1{
         return .X1
     }

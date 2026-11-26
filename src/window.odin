@@ -38,6 +38,7 @@ runWindow::proc(title: string, width, height: i32, title_bar_color: i32 = 0, win
         renderer = &renderer,
         meshes   = meshes,
         buttons  = buttons[:],
+        button_input = {pressed_button = -1},
         assets   = &assets,
     }
     win.SetWindowLongPtrW(hwnd, win.GWLP_USERDATA, win.LONG_PTR(uintptr(&state)))
