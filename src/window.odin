@@ -31,11 +31,13 @@ runWindow::proc(title: string, width, height: i32, title_bar_color: i32 = 0, win
     defer gx.destroyMesh(&tri_mesh)
     defer gx.destroyMesh(&quad_mesh)
     meshes := []gx.Mesh{tri_mesh, quad_mesh}
+    buttons := createDemoButtons()
 
     state := App_State{
         hwnd     = hwnd,
         renderer = &renderer,
         meshes   = meshes,
+        buttons  = buttons[:],
         assets   = &assets,
     }
     win.SetWindowLongPtrW(hwnd, win.GWLP_USERDATA, win.LONG_PTR(uintptr(&state)))
@@ -99,21 +101,17 @@ setTitleBarColor::proc(hwnd: win.HWND, color: i32){
 }
 
 toggleFullscreen::proc(hwnd: win.HWND, state: ^App_State){
-    if state.fullscreen {
+    if state.fullscreen{
         win.SetWindowLongPtrW(hwnd, win.GWL_STYLE, state.windowed_style)
-        win.SetWindowPos(hwnd, nil, state.windowed_rect.left, state.windowed_rect.top,
-            state.windowed_rect.right - state.windowed_rect.left,
-            state.windowed_rect.bottom - state.windowed_rect.top,
-            win.SWP_NOZORDER | win.SWP_NOOWNERZORDER | win.SWP_FRAMECHANGED)
+        win.SetWindowPos(hwnd, nil, state.windowed_rect.left, state.windowed_rect.top, state.windowed_rect.right - state.windowed_rect.left, state.windowed_rect.bottom - state.windowed_rect.top, win.SWP_NOZORDER | win.SWP_NOOWNERZORDER | win.SWP_FRAMECHANGED)
         state.fullscreen = false
-    } else {
+    } else{
         win.GetWindowRect(hwnd, &state.windowed_rect)
         state.windowed_style = win.GetWindowLongPtrW(hwnd, win.GWL_STYLE)
         monitor_width := win.GetSystemMetrics(win.SM_CXSCREEN)
         monitor_height := win.GetSystemMetrics(win.SM_CYSCREEN)
         win.SetWindowLongPtrW(hwnd, win.GWL_STYLE, win.LONG_PTR(win.WS_POPUP | win.WS_VISIBLE))
-        win.SetWindowPos(hwnd, nil, 0, 0, monitor_width, monitor_height,
-            win.SWP_NOZORDER | win.SWP_NOOWNERZORDER | win.SWP_FRAMECHANGED)
+        win.SetWindowPos(hwnd, nil, 0, 0, monitor_width, monitor_height, win.SWP_NOZORDER | win.SWP_NOOWNERZORDER | win.SWP_FRAMECHANGED)
         state.fullscreen = true
     }
 }

@@ -1,6 +1,25 @@
 package main
 
 import gx "graphics"
+import game "game"
+import win "core:sys/windows"
+
+createDemoButtons::proc() -> [3]gx.Button {
+    return [3]gx.Button{
+        gx.Button{
+            rect = gx.Rect2D{x = 100, y = 400, width = 180, height = 60, color = {0.2, 0.7, 0.3, 1}},
+            callback = proc(game_state: ^game.GameState) {
+                win.PostQuitMessage(0)
+            },
+        },
+        gx.Button{
+            rect = gx.Rect2D{x = 300, y = 400, width = 180, height = 60, color = {0.3, 0.5, 0.9, 1}},
+        },
+        gx.Button{
+            rect = gx.Rect2D{x = 500, y = 400, width = 180, height = 60, color = {0.9, 0.4, 0.2, 1}},
+        },
+    }
+}
 
 createDemoMeshes::proc(renderer: ^gx.Renderer) -> (tri_mesh, quad_mesh: gx.Mesh){
     tri_verts := []gx.Vertex{

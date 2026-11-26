@@ -43,7 +43,7 @@ drawSimpleText::proc(renderer: ^Renderer, text: string, size: f32, x, y: f32) {
     }
 
     entry := getOrCreateSimpleText(renderer, text, pixel_size)
-    queueTexturedRect(renderer, entry.texture, Rect2D{
+    queueTexturedRect(&renderer.rectangle_batch, entry.texture, Rect2D{
         x = x,
         y = y,
         width = f32(entry.width),

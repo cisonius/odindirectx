@@ -30,6 +30,13 @@ Rectangle_Batch::struct{
     texture: ^D3D11.IShaderResourceView,
 }
 
+Vertex_Batch::struct {
+    vertices: [dynamic]Vertex,
+    commands: [dynamic]Rectangle_Batch,
+    gpu_buffer: ^D3D11.IBuffer,
+    gpu_capacity: u32,
+}
+
 Simple_Text_Cache_Entry::struct{
     text: string,
     size: i32,
@@ -50,10 +57,9 @@ Renderer::struct{
     alpha_blend: ^D3D11.IBlendState,
     viewport_buffer: ^D3D11.IBuffer,
 
-    rectangle_vertices: [dynamic]Vertex,
-    rectangle_batches: [dynamic]Rectangle_Batch,
-    rectangle_vertex_buffer: ^D3D11.IBuffer,
-    rectangle_vertex_capacity: u32,
+    rectangle_batch: Vertex_Batch,
+    button_batch: Vertex_Batch,
+
     simple_text_font_handle: win.HANDLE,
     simple_text_cache: [dynamic]Simple_Text_Cache_Entry,
     simple_text_transient_textures: [dynamic]^D3D11.IShaderResourceView,
@@ -185,53 +191,40 @@ bindTexture::proc(renderer: ^Renderer, texture: ^D3D11.IShaderResourceView){
     renderer.device_context->PSSetShaderResources(0, 1, &srv)
 }
 
-drawMesh::proc(renderer: ^Renderer, mesh: ^Mesh){
-    stride := u32(size_of(Vertex))
-    offset: u32 = 0
-
-    renderer.device_context->IASetVertexBuffers(0, 1, &mesh.vertex_buffer, &stride, &offset)
-    renderer.device_context->IASetPrimitiveTopology(mesh.topology)
-
-    if mesh.index_buffer != nil && mesh.index_count > 0{
-        renderer.device_context->IASetIndexBuffer(mesh.index_buffer, .R32_UINT, 0)
-        renderer.device_context->DrawIndexed(mesh.index_count, 0, 0)
-    } else{
-        renderer.device_context->Draw(mesh.vertex_count, 0)
-    }
-}
-
 presentFrame::proc(renderer: ^Renderer){
     hr := renderer.swapchain->Present(1,{})
     assert(hr >= 0, "Failed to present frame")
 }
 
-draw::proc(renderer: ^Renderer, meshes: []Mesh, assets: ^asset.Manager){
+draw::proc(renderer: ^Renderer, meshes: []Mesh, buttons: []Button, assets: ^asset.Manager){
     renderer.frame_index += 1
     clearFrame(renderer)
     bindGraphicsPipeline(renderer)
 
-    for &mesh in meshes{
-        drawMesh(renderer, &mesh)
+    for mesh in meshes{
+        drawMesh(renderer, mesh)
     }
 
     rect := Rect2D{100, 100, 100, 100, {250, 250 , 0, 1}}
-    queueRect(renderer, rect)
+    queueRect(&renderer.rectangle_batch, rect)
 
     baltimore_srv := asset.getSrv(assets, "BALTIMORE_PNG")
     image_width, image_height := asset.getDimensions(assets, "BALTIMORE_PNG")
     display_width: f32 = 300
     display_height := display_width * f32(image_height) / f32(image_width)
     baltimore_rect := Rect2D{x = 850, y = 100, width = display_width, height = display_height}
-    queueTexturedRect(renderer, baltimore_srv, baltimore_rect)
+    queueTexturedRect(&renderer.rectangle_batch, baltimore_srv, baltimore_rect)
     
     drawSimpleText(renderer, "Hi", 32, 100, 260)
 
-    drawRectangleBatch(renderer)
-    for texture in renderer.simple_text_transient_textures {
+    drawRectangleBatch(renderer, &renderer.rectangle_batch)
+    for texture in renderer.simple_text_transient_textures{
         texture->Release()
     }
     clear(&renderer.simple_text_transient_textures)
     evictUnusedSimpleText(renderer)
+
+    drawButtons(renderer, buttons, &renderer.button_batch)
 
     overlay(renderer)
 
@@ -277,12 +270,18 @@ updateViewportBuffer::proc(renderer: ^Renderer, width, height: u32){
 }
 
 destroy::proc(renderer: ^Renderer){
-    if renderer.rectangle_vertex_buffer != nil{
-        renderer.rectangle_vertex_buffer->Release()
-        renderer.rectangle_vertex_buffer = nil
+    if renderer.rectangle_batch.gpu_buffer != nil{
+        renderer.rectangle_batch.gpu_buffer->Release()
+        renderer.rectangle_batch.gpu_buffer = nil
     }
-    delete(renderer.rectangle_vertices)
-    delete(renderer.rectangle_batches)
+    delete(renderer.rectangle_batch.vertices)
+    delete(renderer.rectangle_batch.commands)
+    if renderer.button_batch.gpu_buffer != nil {
+        renderer.button_batch.gpu_buffer->Release()
+        renderer.button_batch.gpu_buffer = nil
+    }
+    delete(renderer.button_batch.vertices)
+    delete(renderer.button_batch.commands)
     for &entry in renderer.simple_text_cache {
         if entry.texture != nil {
             entry.texture->Release()

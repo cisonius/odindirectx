@@ -9,6 +9,7 @@ App_State::struct{
     hwnd: win.HWND,
     renderer: ^gx.Renderer,
     meshes:   []gx.Mesh,
+    buttons:  []gx.Button,
     assets:   ^asset.Manager,
     fullscreen: bool,
     windowed_style: win.LONG_PTR,
@@ -39,7 +40,7 @@ winProc::proc "stdcall" (hwnd: win.HWND, msg: win.UINT, w: win.WPARAM, l: win.LP
             if w == win.WPARAM(RESIZE_RENDER_TIMER) {
                 state := (^App_State)(uintptr(win.GetWindowLongPtrW(hwnd, win.GWLP_USERDATA)))
                 if state != nil {
-                    gx.draw(state.renderer, state.meshes, state.assets)
+                    gx.draw(state.renderer, state.meshes, state.buttons, state.assets)
                 }
             }
             return 0
@@ -83,6 +84,6 @@ runMessageLoop::proc(state: ^App_State){
 
         //handleInput(&game)
         //updateGame(&game, delta_time)
-        gx.draw(state.renderer, state.meshes, state.assets)
+        gx.draw(state.renderer, state.meshes, state.buttons, state.assets)
     }
 }

@@ -7,7 +7,7 @@ Rect2D::struct{
     color: [4]f32,
 }
 
-queueRect::proc(renderer: ^Renderer, rect: Rect2D){
+queueRect::proc(batch: ^Vertex_Batch, rect: Rect2D){
     left   := rect.x
     top    := rect.y
     right  := rect.x + rect.width
@@ -21,10 +21,10 @@ queueRect::proc(renderer: ^Renderer, rect: Rect2D){
         {{right, bottom, 0}, rect.color, {0, 0}, 0},
         {{left,  bottom, 0}, rect.color, {0, 0}, 0},
     }
-    appendRectangleVertices(renderer, vertices[:], nil)
+    appendRectangleVertices(batch, vertices[:], nil)
 }
 
-queueTexturedRect::proc(renderer: ^Renderer, texture: ^D3D11.IShaderResourceView, rect: Rect2D){
+queueTexturedRect::proc(batch: ^Vertex_Batch, texture: ^D3D11.IShaderResourceView, rect: Rect2D){
     left   := rect.x
     top    := rect.y
     right  := rect.x + rect.width
@@ -39,21 +39,21 @@ queueTexturedRect::proc(renderer: ^Renderer, texture: ^D3D11.IShaderResourceView
         {{right, bottom, 0}, white, {1, 1}, 1},
         {{left,  bottom, 0}, white, {0, 1}, 1},
     }
-    appendRectangleVertices(renderer, vertices[:], texture)
+    appendRectangleVertices(batch, vertices[:], texture)
 }
 
-appendRectangleVertices::proc(renderer: ^Renderer, vertices: []Vertex, texture: ^D3D11.IShaderResourceView){
+appendRectangleVertices::proc(batch: ^Vertex_Batch, vertices: []Vertex, texture: ^D3D11.IShaderResourceView){
     if len(vertices) == 0{
         return
     }
 
-    needs_new_batch := len(renderer.rectangle_batches) == 0
+    needs_new_batch := len(batch.commands) == 0
     if !needs_new_batch{
-        last_index := len(renderer.rectangle_batches) - 1
-        last := &renderer.rectangle_batches[last_index]
+        last_index := len(batch.commands) - 1
+        last := &batch.commands[last_index]
 
         if texture != nil{
-            if last.texture != nil && last.texture != texture {
+            if last.texture != nil && last.texture != texture{
                 needs_new_batch = true
             } else {
                 // Untextured vertices can share the first textured batch because
@@ -64,81 +64,82 @@ appendRectangleVertices::proc(renderer: ^Renderer, vertices: []Vertex, texture: 
     }
 
     if needs_new_batch{
-        append(&renderer.rectangle_batches, Rectangle_Batch{
-            first_vertex = u32(len(renderer.rectangle_vertices)),
+        append(&batch.commands, Rectangle_Batch{
+            first_vertex = u32(len(batch.vertices)),
             texture = texture,
         })
     }
 
     for vertex in vertices {
-        append(&renderer.rectangle_vertices, vertex)
+        append(&batch.vertices, vertex)
     }
-    renderer.rectangle_batches[len(renderer.rectangle_batches)-1].vertex_count += u32(len(vertices))
+    batch.commands[len(batch.commands)-1].vertex_count += u32(len(vertices))
 }
 
-ensureRectangleBufferCapacity::proc(renderer: ^Renderer, required: u32){
-    if required <= renderer.rectangle_vertex_capacity{
+ensureVertexBufferCapacity::proc(renderer: ^Renderer, batch: ^Vertex_Batch, required: u32) {
+    if required <= batch.gpu_capacity {
         return
     }
 
-    new_capacity := renderer.rectangle_vertex_capacity
-    if new_capacity == 0{
+    new_capacity := batch.gpu_capacity
+    if new_capacity == 0 {
         new_capacity = 256
     }
-    for new_capacity < required{
+    for new_capacity < required {
         new_capacity *= 2
     }
 
     desc := D3D11.BUFFER_DESC{
         ByteWidth      = new_capacity * u32(size_of(Vertex)),
         Usage          = .DYNAMIC,
-        BindFlags      ={.VERTEX_BUFFER},
-        CPUAccessFlags ={.WRITE},
+        BindFlags      = {.VERTEX_BUFFER},
+        CPUAccessFlags = {.WRITE},
     }
 
     new_buffer: ^D3D11.IBuffer
     hr := renderer.device->CreateBuffer(&desc, nil, &new_buffer)
-    assert(hr >= 0, "Failed to grow rectangle vertex buffer")
+    assert(hr >= 0, "Failed to grow vertex buffer")
 
-    if renderer.rectangle_vertex_buffer != nil{
-        renderer.rectangle_vertex_buffer->Release()
+    if batch.gpu_buffer != nil {
+        batch.gpu_buffer->Release()
     }
-    renderer.rectangle_vertex_buffer = new_buffer
-    renderer.rectangle_vertex_capacity = new_capacity
+
+    batch.gpu_buffer = new_buffer
+    batch.gpu_capacity = new_capacity
 }
 
-drawRectangleBatch::proc(renderer: ^Renderer){
-    vertex_count := len(renderer.rectangle_vertices)
+drawRectangleBatch::proc(renderer: ^Renderer, batch: ^Vertex_Batch){
+    vertex_count := len(batch.vertices)
     if vertex_count == 0{
         return
     }
 
-    ensureRectangleBufferCapacity(renderer, u32(vertex_count))
+    ensureVertexBufferCapacity(renderer, batch, u32(vertex_count))
 
-    resource := transmute(^D3D11.IResource)renderer.rectangle_vertex_buffer
+    resource := transmute(^D3D11.IResource)batch.gpu_buffer
     mapped: D3D11.MAPPED_SUBRESOURCE
     hr := renderer.device_context->Map(resource, 0, .WRITE_DISCARD,{}, &mapped)
     assert(hr >= 0, "Failed to map rectangle vertex buffer")
 
     gpu_vertices := ([^]Vertex)(mapped.pData)
     for i in 0..<vertex_count{
-        gpu_vertices[i] = renderer.rectangle_vertices[i]
+        gpu_vertices[i] = batch.vertices[i]
     }
     renderer.device_context->Unmap(resource, 0)
 
     stride := u32(size_of(Vertex))
     offset: u32 = 0
     renderer.device_context->IASetVertexBuffers(
-        0, 1, &renderer.rectangle_vertex_buffer, &stride, &offset,
+        0, 1, &batch.gpu_buffer, &stride, &offset,
     )
     renderer.device_context->IASetPrimitiveTopology(.TRIANGLELIST)
-    for batch in renderer.rectangle_batches {
-        bindTexture(renderer, batch.texture)
-        renderer.device_context->Draw(batch.vertex_count, batch.first_vertex)
+    for command in batch.commands {
+        bindTexture(renderer, command.texture)
+        renderer.device_context->Draw(command.vertex_count, command.first_vertex)
     }
     // Drop the context's COM reference before short-lived text SRVs are released.
     bindTexture(renderer, nil)
 
-    clear(&renderer.rectangle_vertices)
-    clear(&renderer.rectangle_batches)
+    clear(&batch.vertices)
+    clear(&batch.commands)
 }

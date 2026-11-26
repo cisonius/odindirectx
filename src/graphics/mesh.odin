@@ -37,6 +37,22 @@ createMesh::proc(device: ^D3D11.IDevice, vertices: []Vertex, indices: []u32 = ni
     return mesh, true
 }
 
+drawMesh::proc(renderer: ^Renderer, mesh: Mesh){
+    stride := u32(size_of(Vertex))
+    offset: u32 = 0
+    vertex_buffer := mesh.vertex_buffer
+
+    renderer.device_context->IASetVertexBuffers(0, 1, &vertex_buffer, &stride, &offset)
+    renderer.device_context->IASetPrimitiveTopology(mesh.topology)
+
+    if mesh.index_buffer != nil && mesh.index_count > 0{
+        renderer.device_context->IASetIndexBuffer(mesh.index_buffer, .R32_UINT, 0)
+        renderer.device_context->DrawIndexed(mesh.index_count, 0, 0)
+    } else{
+        renderer.device_context->Draw(mesh.vertex_count, 0)
+    }
+}
+
 destroyMesh::proc(mesh: ^Mesh){
     if mesh.index_buffer != nil{
         mesh.index_buffer->Release()
