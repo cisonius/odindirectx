@@ -3,7 +3,6 @@ package graphics
 import win "core:sys/windows"
 import D3D11 "vendor:directx/d3d11"
 import DXGI "vendor:directx/dxgi"
-import asset "../assets"
 
 CLEAR_COLOR :: [4]f32{0.05, 0.08, 0.12, 1.0}
 LOGICAL_SIZE :: [2]f32{1920, 1080}
@@ -194,41 +193,6 @@ bindTexture::proc(renderer: ^Renderer, texture: ^D3D11.IShaderResourceView){
 presentFrame::proc(renderer: ^Renderer){
     hr := renderer.swapchain->Present(1,{})
     assert(hr >= 0, "Failed to present frame")
-}
-
-draw::proc(renderer: ^Renderer, meshes: []Mesh, buttons: []Button, assets: ^asset.Manager){
-    renderer.frame_index += 1
-    clearFrame(renderer)
-    bindGraphicsPipeline(renderer)
-
-    for mesh in meshes{
-        drawMesh(renderer, mesh)
-    }
-
-    rect := Rect2D{100, 100, 100, 100, {250, 250 , 0, 1}}
-    queueRect(&renderer.rectangle_batch, rect)
-
-    baltimore_srv := asset.getSrv(assets, "BALTIMORE_PNG")
-    image_width, image_height := asset.getDimensions(assets, "BALTIMORE_PNG")
-    display_width: f32 = 300
-    display_height := display_width * f32(image_height) / f32(image_width)
-    baltimore_rect := Rect2D{x = 850, y = 100, width = display_width, height = display_height}
-    queueTexturedRect(&renderer.rectangle_batch, baltimore_srv, baltimore_rect)
-    
-    drawSimpleText(renderer, "Hi", 32, 100, 260)
-
-    drawRectangleBatch(renderer, &renderer.rectangle_batch)
-    for texture in renderer.simple_text_transient_textures{
-        texture->Release()
-    }
-    clear(&renderer.simple_text_transient_textures)
-    evictUnusedSimpleText(renderer)
-
-    drawButtons(renderer, buttons, &renderer.button_batch)
-
-    overlay(renderer)
-
-    presentFrame(renderer)
 }
 
 resizeViewport::proc(renderer: ^Renderer, width, height: u32){
