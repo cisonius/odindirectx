@@ -18,6 +18,7 @@ fps_tracker: FPS_Tracker
 overlay::proc(renderer: ^Renderer){
     drawFpsTracker(renderer)
     drawScreenResTracker(renderer)
+    drawRectangleBatch(renderer, &renderer.rectangle_batch)
 }
 
 drawFpsTracker::proc(renderer: ^Renderer) {

@@ -55,6 +55,12 @@ Renderer::struct{
     image_sampler: ^D3D11.ISamplerState,
     alpha_blend: ^D3D11.IBlendState,
     viewport_buffer: ^D3D11.IBuffer,
+    viewport_width, viewport_height: u32,
+
+    full_screen_blur_shader: ^D3D11.IPixelShader,
+    full_screen_blur_texture: ^D3D11.ITexture2D,
+    full_screen_blur_srv: ^D3D11.IShaderResourceView,
+    full_screen_blur_target: ^D3D11.IRenderTargetView,
 
     rectangle_batch: Vertex_Batch,
     button_batch: Vertex_Batch,
@@ -169,6 +175,8 @@ setViewport::proc(renderer: ^Renderer, width, height: u32){
         MaxDepth = 1,
     }
     renderer.device_context->RSSetViewports(1, &viewport)
+    renderer.viewport_width = width
+    renderer.viewport_height = height
 }
 
 clearFrame::proc(renderer: ^Renderer){
@@ -264,6 +272,18 @@ destroy::proc(renderer: ^Renderer){
 
     if renderer.viewport_buffer != nil{
         renderer.viewport_buffer->Release()
+    }
+    if renderer.full_screen_blur_target != nil {
+        renderer.full_screen_blur_target->Release()
+    }
+    if renderer.full_screen_blur_srv != nil {
+        renderer.full_screen_blur_srv->Release()
+    }
+    if renderer.full_screen_blur_texture != nil {
+        renderer.full_screen_blur_texture->Release()
+    }
+    if renderer.full_screen_blur_shader != nil {
+        renderer.full_screen_blur_shader->Release()
     }
     if renderer.render_target != nil{
         renderer.render_target->Release()

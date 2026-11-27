@@ -6,13 +6,6 @@ draw::proc(renderer: ^Renderer, meshes: []Mesh, buttons: []Button, assets: ^asse
     clearFrame(renderer)
     bindGraphicsPipeline(renderer)
 
-    for mesh in meshes{
-        drawMesh(renderer, mesh)
-    }
-
-    rect := Rect2D{100, 100, 100, 100, {250, 250 , 0, 1}}
-    queueRect(&renderer.rectangle_batch, rect)
-
     baltimore_srv := asset.getSrv(assets, "BALTIMORE_PNG")
     image_width, image_height := asset.getDimensions(assets, "BALTIMORE_PNG")
     display_width: f32 = 300
@@ -30,6 +23,8 @@ draw::proc(renderer: ^Renderer, meshes: []Mesh, buttons: []Button, assets: ^asse
     evictUnusedSimpleText(renderer)
 
     drawButtons(renderer, buttons, &renderer.button_batch)
+
+    drawFullScreenImage(renderer, baltimore_srv, f32(image_width), f32(image_height))
 
     overlay(renderer)
 
