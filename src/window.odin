@@ -1,7 +1,6 @@
 package main
 
 import gx "graphics"
-import asset "assets"
 import win "core:sys/windows"
 import "core:unicode/utf16"
 
@@ -20,62 +19,26 @@ runWindow::proc(title: string, width, height: i32, title_bar_color: i32 = 0, win
 
     hwnd, window_width, window_height := createWindow(title, width, height, title_bar_color, windowed_mode, icon)
 
-    dx12 := gx.dx12_init(hwnd, u32(window_width), u32(window_height))
-    defer gx.dx12_destroy(&dx12)
-
-    win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
-    win.UpdateWindow(hwnd)
-
-    msg: win.MSG
-    running := true
-    for running {
-        for win.PeekMessageW(&msg, nil, 0, 0, win.PM_REMOVE) != win.FALSE {
-            if msg.message == win.WM_QUIT {
-                running = false
-                break
-            }
-            if msg.message == win.WM_SIZE {
-                width := u32(win.LOWORD(msg.lParam))
-                height := u32(win.HIWORD(msg.lParam))
-                gx.dx12_resize(&dx12, width, height)
-            }
-            win.TranslateMessage(&msg)
-            win.DispatchMessageW(&msg)
-        }
-
-        if running {
-            gx.dx12_render_clear_frame(&dx12)
-            win.Sleep(16)
-        }
-    }
-    /*
-    renderer := gx.dx11_init(hwnd, u32(window_width), u32(window_height))
-    defer gx.dx11_destroy(&renderer)
-
-    assets := asset.init(renderer.device)
-    defer asset.destroy(&assets)
-    asset.loadPng(&assets, "BALTIMORE_PNG")
+    renderer := gx.init(hwnd, u32(window_width), u32(window_height))
+    defer gx.destroy(&renderer)
 
     tri_mesh, quad_mesh := createDemoMeshes(&renderer)
     defer gx.destroyMesh(&tri_mesh)
     defer gx.destroyMesh(&quad_mesh)
     meshes := []gx.Mesh{tri_mesh, quad_mesh}
     buttons := createDemoButtons()
-
     state := App_State{
-        hwnd     = hwnd,
+        hwnd = hwnd,
         renderer = &renderer,
-        meshes   = meshes,
-        buttons  = buttons[:],
+        meshes = meshes,
+        buttons = buttons[:],
         button_input = {pressed_button = -1},
-        assets   = &assets,
     }
     win.SetWindowLongPtrW(hwnd, win.GWLP_USERDATA, win.LONG_PTR(uintptr(&state)))
-
     win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
     win.UpdateWindow(hwnd)
 
-    runMessageLoop(&state) */
+    runMessageLoop(&state)
 }
 
 createWindow::proc(title: string, width, height: i32, title_bar_color, windowed_mode: i32, icon: win.HICON) -> (hwnd: win.HWND, window_width, window_height: i32){

@@ -1,315 +1,558 @@
 package graphics
 
 import win "core:sys/windows"
-import D3D11 "vendor:directx/d3d11"
 import DXGI "vendor:directx/dxgi"
-
-CLEAR_COLOR :: [4]f32{0.05, 0.08, 0.12, 1.0}
-LOGICAL_SIZE :: [2]f32{1920, 1080}
-MAX_CACHED_SIMPLE_TEXTS :: 100
-
-Vertex::struct{
-    position: [3]f32,
-    color:    [4]f32,
-    texcoord: [2]f32,
-    textured: f32,
-}
-
-Mesh::struct{
-    vertex_buffer: ^D3D11.IBuffer,
-    index_buffer:  ^D3D11.IBuffer,
-    vertex_count:  u32,
-    index_count:   u32,
-    topology:      D3D11.PRIMITIVE_TOPOLOGY,
-}
-
-Rectangle_Batch::struct{
-    first_vertex: u32,
-    vertex_count: u32,
-    texture: ^D3D11.IShaderResourceView,
-}
-
-Vertex_Batch::struct {
-    vertices: [dynamic]Vertex,
-    commands: [dynamic]Rectangle_Batch,
-    gpu_buffer: ^D3D11.IBuffer,
-    gpu_capacity: u32,
-}
-
-Simple_Text_Cache_Entry::struct{
-    text: string,
-    size: i32,
-    width, height: i32,
-    texture: ^D3D11.IShaderResourceView,
-    last_used_frame: u64,
-}
+import D3D12 "vendor:directx/d3d12"
+import imgs "../images"
 
 Renderer::struct{
-    device:  ^D3D11.IDevice,
-    device_context: ^D3D11.IDeviceContext,
-    swapchain: ^DXGI.ISwapChain,
-    render_target: ^D3D11.IRenderTargetView,
-    vertex_shader: ^D3D11.IVertexShader,
-    pixel_shader: ^D3D11.IPixelShader,
-    input_layout: ^D3D11.IInputLayout,
-    image_sampler: ^D3D11.ISamplerState,
-    alpha_blend: ^D3D11.IBlendState,
-    viewport_buffer: ^D3D11.IBuffer,
-    viewport_width, viewport_height: u32,
+	device: ^D3D12.IDevice,
+	command_queue: ^D3D12.ICommandQueue,
+	swapchain: ^DXGI.ISwapChain1,
+	swapchain3: ^DXGI.ISwapChain3,
 
-    full_screen_blur_shader: ^D3D11.IPixelShader,
-    full_screen_blur_texture: ^D3D11.ITexture2D,
-    full_screen_blur_srv: ^D3D11.IShaderResourceView,
-    full_screen_blur_target: ^D3D11.IRenderTargetView,
+	rtv_heap: ^D3D12.IDescriptorHeap,
+	back_buffers: [2]^D3D12.IResource,
+	rtv_descriptor_size: u32,
+	
+	command_allocator: ^D3D12.ICommandAllocator,
+	command_list: ^D3D12.IGraphicsCommandList,
 
-    rectangle_batch: Vertex_Batch,
-    button_batch: Vertex_Batch,
+	fence: ^D3D12.IFence,
+	fence_event: win.HANDLE,
+	fence_value: u64,
 
-    simple_text_font_handle: win.HANDLE,
-    simple_text_cache: [dynamic]Simple_Text_Cache_Entry,
-    simple_text_transient_textures: [dynamic]^D3D11.IShaderResourceView,
-    frame_index: u64,
+	root_signature: ^D3D12.IRootSignature,
+	pipeline_state: ^D3D12.IPipelineState,
+	blur_pipeline_state: ^D3D12.IPipelineState,
+
+	srv_heap: ^D3D12.IDescriptorHeap,
+	null_srv_gpu_handle: D3D12.GPU_DESCRIPTOR_HANDLE,
+
+    srv_descriptor_size: u32,
+    srv_descriptor_capacity: u32,
+    next_srv_descriptor: u32,
+	free_srv_descriptors: [dynamic]u32,
+
+    image_texture: Texture,
+    rectangle_batch: RectangleBatch,
+	blur_texture: Texture,
+	blur_rtv_handle: D3D12.CPU_DESCRIPTOR_HANDLE,
+	blur_width, blur_height: u32,
+
+	simple_text_font_handle: win.HANDLE,
+	simple_text_cache: [dynamic]SimpleTextCacheEntry,
+	frame_index: u64,
+
+	viewport_width, viewport_height: u32,
 }
 
-Viewport_Constants::struct{
-    viewport_size: [2]f32,
-    logical_size:  [2]f32,
+allocateSRV::proc(renderer: ^Renderer, cpu: ^D3D12.CPU_DESCRIPTOR_HANDLE, gpu: ^D3D12.GPU_DESCRIPTOR_HANDLE){
+    renderer.srv_heap->GetCPUDescriptorHandleForHeapStart(cpu)
+    renderer.srv_heap->GetGPUDescriptorHandleForHeapStart(gpu)
+
+	descriptor_index: u32
+	if len(renderer.free_srv_descriptors) > 0 {
+		descriptor_index = renderer.free_srv_descriptors[len(renderer.free_srv_descriptors)-1]
+		pop(&renderer.free_srv_descriptors)
+	} else {
+		assert(renderer.next_srv_descriptor < renderer.srv_descriptor_capacity, "DX12 SRV descriptor heap is full")
+		descriptor_index = renderer.next_srv_descriptor
+		renderer.next_srv_descriptor += 1
+	}
+	offset := u64(descriptor_index) * u64(renderer.srv_descriptor_size)
+
+    cpu.ptr += D3D12.SIZE_T(offset)
+    gpu.ptr += offset
+
 }
 
-dx11_init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
-    renderer: Renderer
-
-    dx11_createDeviceAndSwapChain(&renderer, hwnd, width, height)
-    dx11_createViewportBuffer(&renderer, width, height)
-    dx11_createRenderTarget(&renderer)
-    createShaders(&renderer)
-    createAlphaBlend(&renderer)
-    renderer.simple_text_font_handle = loadSimpleTextFont()
-    dx11_bindRenderTarget(&renderer)
-    setViewport(&renderer, width, height)
-
-    return renderer
+releaseTexture::proc(renderer: ^Renderer, texture: ^Texture){
+	if texture.resource != nil {
+		texture.resource->Release()
+		append(&renderer.free_srv_descriptors, texture.srv_descriptor_index)
+	}
+	texture^ = {}
 }
 
-createAlphaBlend::proc(renderer: ^Renderer){
-    desc := D3D11.BLEND_DESC{
-        RenderTarget = [8]D3D11.RENDER_TARGET_BLEND_DESC{
-            {BlendEnable = win.TRUE, SrcBlend = .SRC_ALPHA, DestBlend = .INV_SRC_ALPHA, BlendOp = .ADD,
-             SrcBlendAlpha = .ONE, DestBlendAlpha = .INV_SRC_ALPHA, BlendOpAlpha = .ADD,
-             RenderTargetWriteMask = 0x0F},
-            {}, {}, {}, {}, {}, {}, {},
+queueRect::proc(renderer: ^Renderer, rect: Rect2D){
+	left := rect.x
+	top := rect.y
+	right := rect.x + rect.width
+	bottom := rect.y + rect.height
+
+	vertices := [6]Vertex{
+		{{left, top, 0}, rect.color, {0, 0}, 0},
+		{{right, top, 0}, rect.color, {0, 0}, 0},
+		{{right, bottom, 0}, rect.color, {0, 0}, 0},
+		{{left, top, 0}, rect.color, {0, 0}, 0},
+		{{right, bottom, 0}, rect.color, {0, 0}, 0},
+		{{left, bottom, 0}, rect.color, {0, 0}, 0},
+	}
+
+	appendRectangleVertices(renderer, vertices[:], renderer.null_srv_gpu_handle)
+}
+
+QueueTexturedRect::proc(renderer: ^Renderer, texture: Texture, rect: Rect2D){
+	left := rect.x
+	top := rect.y
+	right := rect.x + rect.width
+	bottom := rect.y + rect.height
+	white := [4]f32{1, 1, 1, 1}
+
+	vertices := [6]Vertex{
+		{{left, top, 0}, white, {0, 0}, 1},
+		{{right, top, 0}, white, {1, 0}, 1},
+		{{right, bottom, 0}, white, {1, 1}, 1},
+		{{left, top, 0}, white, {0, 0}, 1},
+		{{right, bottom, 0}, white, {1, 1}, 1},
+		{{left, bottom, 0}, white, {0, 1}, 1},
+	}
+
+	appendRectangleVertices(renderer, vertices[:], texture.srv_gpu_handle)
+}
+
+appendRectangleVertices::proc(renderer: ^Renderer, vertices: []Vertex, texture: D3D12.GPU_DESCRIPTOR_HANDLE){
+	if len(vertices) == 0 {
+		return
+	}
+
+	batch := &renderer.rectangle_batch
+	needs_new_command := len(batch.commands) == 0
+	if !needs_new_command {
+		last := &batch.commands[len(batch.commands)-1]
+		needs_new_command = last.texture.ptr != texture.ptr
+	}
+
+	if needs_new_command {
+		append(&batch.commands, RectangleCommand{
+			first_vertex = u32(len(batch.vertices)),
+			texture = texture,
+		})
+	}
+
+	for vertex in vertices {
+		append(&batch.vertices, vertex)
+	}
+	batch.commands[len(batch.commands)-1].vertex_count += u32(len(vertices))
+}
+
+ensureRectangleBufferCapacity::proc(renderer: ^Renderer, required_vertices: u32){
+	batch := &renderer.rectangle_batch
+	if required_vertices <= batch.gpu_capacity {
+		return
+	}
+
+	new_capacity := batch.gpu_capacity
+	if new_capacity == 0 {
+		new_capacity = 256
+	}
+	for new_capacity < required_vertices {
+		new_capacity *= 2
+	}
+
+	byte_width := new_capacity * u32(size_of(Vertex))
+	heap_properties := D3D12.HEAP_PROPERTIES{
+		Type = .UPLOAD,
+		CPUPageProperty = .UNKNOWN,
+		MemoryPoolPreference = .UNKNOWN,
+		CreationNodeMask = 1,
+		VisibleNodeMask = 1,
+	}
+	resource_desc := D3D12.RESOURCE_DESC{
+		Dimension = .BUFFER,
+		Alignment = 0,
+		Width = u64(byte_width),
+		Height = 1,
+		DepthOrArraySize = 1,
+		MipLevels = 1,
+		Format = .UNKNOWN,
+		SampleDesc = {Count = 1, Quality = 0},
+		Layout = .ROW_MAJOR,
+		Flags = {},
+	}
+
+	new_buffer: ^D3D12.IResource
+	hr := renderer.device->CreateCommittedResource(
+		&heap_properties,
+		{},
+		&resource_desc,
+		D3D12.RESOURCE_STATE_GENERIC_READ,
+		nil,
+		D3D12.IResource_UUID,
+		transmute(^rawptr)(&new_buffer),
+	)
+	assert(hr >= 0, "Failed to grow DX12 rectangle vertex buffer")
+
+	if batch.upload_buffer != nil {
+		batch.upload_buffer->Release()
+	}
+	batch.upload_buffer = new_buffer
+	batch.gpu_capacity = new_capacity
+}
+
+flushRectangleBatch::proc(renderer: ^Renderer){
+	batch := &renderer.rectangle_batch
+	vertex_count := len(batch.vertices)
+	if vertex_count == 0 {
+		return
+	}
+
+	ensureRectangleBufferCapacity(renderer, u32(vertex_count))
+
+	read_range := D3D12.RANGE{Begin = 0, End = 0}
+	mapped: rawptr
+	hr := batch.upload_buffer->Map(0, &read_range, &mapped)
+	assert(hr >= 0, "Failed to map DX12 rectangle vertex buffer")
+	copy(([^]Vertex)(mapped)[:vertex_count], batch.vertices[:])
+	batch.upload_buffer->Unmap(0, nil)
+
+	vertex_view := D3D12.VERTEX_BUFFER_VIEW{
+		BufferLocation = batch.upload_buffer->GetGPUVirtualAddress(),
+		SizeInBytes = u32(vertex_count * size_of(Vertex)),
+		StrideInBytes = u32(size_of(Vertex)),
+	}
+	renderer.command_list->IASetVertexBuffers(0, 1, &vertex_view)
+	renderer.command_list->IASetPrimitiveTopology(.TRIANGLELIST)
+
+	for command in batch.commands {
+		renderer.command_list->SetGraphicsRootDescriptorTable(1, command.texture)
+		renderer.command_list->DrawInstanced(command.vertex_count, 1, command.first_vertex, 0)
+	}
+
+	clear(&batch.vertices)
+	clear(&batch.commands)
+}
+
+loadPng::proc(renderer: ^Renderer, resource_name: string) -> Texture{
+    image := imgs.load_image_png(resource_name)
+    defer imgs.destroy_image_data(&image)
+
+    return createTextureFromRGBA(
+        renderer,
+        image.pixels,
+        u32(image.width),
+        u32(image.height),
+    )
+}
+
+createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height: u32) -> Texture{
+    assert(width > 0 && height > 0, "DX12 texture dimensions must be positive")
+    assert(len(pixels) == int(width) * int(height), "DX12 texture pixel count does not match dimensions")
+
+    texture_desc := D3D12.RESOURCE_DESC{
+        Dimension        = .TEXTURE2D,
+        Alignment        = 0,
+        Width            = u64(width),
+        Height           = height,
+        DepthOrArraySize = 1,
+        MipLevels        = 1,
+        Format           = .R8G8B8A8_UNORM,
+        SampleDesc       = {Count = 1, Quality = 0},
+        Layout           = .UNKNOWN,
+        Flags            = {},
+    }
+
+    default_heap := D3D12.HEAP_PROPERTIES{
+        Type             = .DEFAULT,
+        CreationNodeMask = 1,
+        VisibleNodeMask  = 1,
+    }
+
+    texture: ^D3D12.IResource
+    hr := renderer.device->CreateCommittedResource(&default_heap, {}, &texture_desc, {.COPY_DEST}, nil, D3D12.IResource_UUID, transmute(^rawptr)(&texture))
+    assert(hr >= 0, "Failed to create DX12 texture")
+
+    footprint: D3D12.PLACED_SUBRESOURCE_FOOTPRINT
+    row_count: u32
+    row_size: u64
+    upload_size: u64
+    renderer.device->GetCopyableFootprints(&texture_desc, 0, 1, 0, &footprint, &row_count, &row_size, &upload_size)
+
+    upload_heap := D3D12.HEAP_PROPERTIES{
+        Type             = .UPLOAD,
+        CreationNodeMask = 1,
+        VisibleNodeMask  = 1,
+    }
+    upload_desc := D3D12.RESOURCE_DESC{
+        Dimension        = .BUFFER,
+        Alignment        = 0,
+        Width            = upload_size,
+        Height           = 1,
+        DepthOrArraySize = 1,
+        MipLevels        = 1,
+        Format           = .UNKNOWN,
+        SampleDesc       = {Count = 1, Quality = 0},
+        Layout           = .ROW_MAJOR,
+        Flags            = {},
+    }
+
+    upload_buffer: ^D3D12.IResource
+    hr = renderer.device->CreateCommittedResource(&upload_heap, {}, &upload_desc, D3D12.RESOURCE_STATE_GENERIC_READ, nil, D3D12.IResource_UUID, transmute(^rawptr)(&upload_buffer))
+    assert(hr >= 0, "Failed to create DX12 texture upload buffer")
+
+    read_range := D3D12.RANGE{Begin = 0, End = 0}
+    mapped: rawptr
+    hr = upload_buffer->Map(0, &read_range, &mapped)
+    assert(hr >= 0, "Failed to map DX12 texture upload buffer")
+
+    upload_bytes := ([^]u8)(mapped)[:int(upload_size)]
+    source_bytes := ([^]u8)(raw_data(pixels))[:len(pixels) * 4]
+    row_bytes := int(width) * 4
+
+    for row in 0..<int(row_count) {
+        source_offset := row * row_bytes
+        upload_offset := int(footprint.Offset) + row * int(footprint.Footprint.RowPitch)
+        copy(upload_bytes[upload_offset:upload_offset + row_bytes], source_bytes[source_offset:source_offset + row_bytes])
+    }
+    upload_buffer->Unmap(0, nil)
+
+    wait_for_gpu(renderer)
+
+    hr = renderer.command_allocator->Reset()
+    assert(hr >= 0, "Failed to reset DX12 command allocator for texture upload")
+    hr = renderer.command_list->Reset(renderer.command_allocator, nil)
+    assert(hr >= 0, "Failed to reset DX12 command list for texture upload")
+
+    destination := D3D12.TEXTURE_COPY_LOCATION{
+        pResource = texture,
+        Type = .SUBRESOURCE_INDEX,
+        SubresourceIndex = 0,
+    }
+    source := D3D12.TEXTURE_COPY_LOCATION{
+        pResource = upload_buffer,
+        Type = .PLACED_FOOTPRINT,
+        PlacedFootprint = footprint,
+    }
+    renderer.command_list->CopyTextureRegion(&destination, 0, 0, 0, &source, nil)
+
+    to_shader_resource := D3D12.RESOURCE_BARRIER{
+        Type = .TRANSITION,
+        Flags = {},
+        Transition = {
+            pResource = texture,
+            Subresource = D3D12.RESOURCE_BARRIER_ALL_SUBRESOURCES,
+            StateBefore = {.COPY_DEST},
+            StateAfter = {.PIXEL_SHADER_RESOURCE},
         },
     }
-    hr := renderer.device->CreateBlendState(&desc, &renderer.alpha_blend)
-    assert(hr >= 0, "Failed to create alpha blend state")
-}
+    renderer.command_list->ResourceBarrier(1, &to_shader_resource)
 
-dx11_createDeviceAndSwapChain::proc(renderer: ^Renderer, hwnd: win.HWND, width, height: u32){
-    feature_levels := [1]D3D11.FEATURE_LEVEL{._11_0}
+    hr = renderer.command_list->Close()
+    assert(hr >= 0, "Failed to close DX12 texture upload command list")
 
-    swapchain_desc := DXGI.SWAP_CHAIN_DESC{
-        BufferDesc ={
-            Width = width,
-            Height = height,
-            RefreshRate ={Numerator = 60, Denominator = 1},
-            Format = .R8G8B8A8_UNORM,
-            ScanlineOrdering = .UNSPECIFIED,
-            Scaling = .UNSPECIFIED,
+    command_lists := [1]^D3D12.ICommandList{
+        transmute(^D3D12.ICommandList)renderer.command_list,
+    }
+    renderer.command_queue->ExecuteCommandLists(1, &command_lists[0])
+    wait_for_gpu(renderer)
+    upload_buffer->Release()
+
+    cpu_srv: D3D12.CPU_DESCRIPTOR_HANDLE
+    gpu_srv: D3D12.GPU_DESCRIPTOR_HANDLE
+    allocateSRV(renderer, &cpu_srv, &gpu_srv)
+	srv_heap_gpu_base: D3D12.GPU_DESCRIPTOR_HANDLE
+	renderer.srv_heap->GetGPUDescriptorHandleForHeapStart(&srv_heap_gpu_base)
+	descriptor_index := u32((gpu_srv.ptr - srv_heap_gpu_base.ptr) / u64(renderer.srv_descriptor_size))
+
+    srv_desc := D3D12.SHADER_RESOURCE_VIEW_DESC{
+        Format                  = .R8G8B8A8_UNORM,
+        ViewDimension           = .TEXTURE2D,
+        Shader4ComponentMapping = D3D12.ENCODE_SHADER_4_COMPONENT_MAPPING(0, 1, 2, 3),
+        Texture2D = {
+            MostDetailedMip = 0,
+            MipLevels = 1,
+            PlaneSlice = 0,
+            ResourceMinLODClamp = 0,
         },
-        SampleDesc ={
-            Count = 1,
-            Quality = 0,
+    }
+    renderer.device->CreateShaderResourceView(texture, &srv_desc, cpu_srv)
+
+    return Texture{
+        resource = texture,
+        srv_gpu_handle = gpu_srv,
+        srv_descriptor_index = descriptor_index,
+        width = width,
+        height = height,
+    }
+}
+
+wait_for_gpu::proc(renderer: ^Renderer){
+    renderer.fence_value += 1
+
+    hr := renderer.command_queue->Signal(renderer.fence, renderer.fence_value)
+    assert(hr >= 0, "Failed to signal D3D12 fence")
+
+    if renderer.fence->GetCompletedValue() < renderer.fence_value {
+        hr = renderer.fence->SetEventOnCompletion(renderer.fence_value, renderer.fence_event)
+        assert(hr >= 0, "Failed to set D3D12 fence event")
+
+        result := win.WaitForSingleObject(renderer.fence_event, win.INFINITE)
+        assert(result == win.WAIT_OBJECT_0, "Failed while waiting for D3D12 fence")
+    }
+}
+
+beginFrame::proc(renderer: ^Renderer){
+    wait_for_gpu(renderer)
+
+    hr := renderer.command_allocator->Reset()
+    assert(hr >= 0, "Failed to reset D3D12 command allocator")
+
+    hr = renderer.command_list->Reset(renderer.command_allocator, nil)
+    assert(hr >= 0, "Failed to reset D3D12 command list")
+
+	renderer.command_list->SetGraphicsRootSignature(renderer.root_signature)
+	renderer.command_list->SetPipelineState(renderer.pipeline_state)
+
+	descriptor_heaps := [1]^D3D12.IDescriptorHeap{renderer.srv_heap}
+	renderer.command_list->SetDescriptorHeaps(1, &descriptor_heaps[0])
+	renderer.command_list->SetGraphicsRootDescriptorTable(1, renderer.null_srv_gpu_handle)
+
+	renderer.command_list->IASetPrimitiveTopology(.TRIANGLELIST)
+
+	viewport_constants := ViewportConstants{
+		viewport_size = {
+			f32(renderer.viewport_width),
+			f32(renderer.viewport_height),
+		},
+		logical_size = LOGICAL_SIZE,
+	}
+
+	renderer.command_list->SetGraphicsRoot32BitConstants(
+		0,
+		4,
+		&viewport_constants,
+		0,
+	)
+
+	viewport := D3D12.VIEWPORT{
+		TopLeftX = 0,
+		TopLeftY = 0,
+		Width    = f32(renderer.viewport_width),
+		Height   = f32(renderer.viewport_height),
+		MinDepth = 0,
+		MaxDepth = 1,
+	}
+	renderer.command_list->RSSetViewports(1, &viewport)
+
+	scissor := win.RECT{
+		left   = 0,
+		top    = 0,
+		right  = i32(renderer.viewport_width),
+		bottom = i32(renderer.viewport_height),
+	}
+	renderer.command_list->RSSetScissorRects(1, &scissor)
+
+    buffer_index := renderer.swapchain3->GetCurrentBackBufferIndex()
+    buffer := renderer.back_buffers[buffer_index]
+
+    to_render_target := D3D12.RESOURCE_BARRIER{
+        Type = .TRANSITION,
+        Flags = {},
+        Transition = {
+            pResource = buffer,
+            Subresource = D3D12.RESOURCE_BARRIER_ALL_SUBRESOURCES,
+            StateBefore = {},
+            StateAfter = {.RENDER_TARGET},
         },
-        BufferUsage ={.RENDER_TARGET_OUTPUT},
-        BufferCount = 2,
-        OutputWindow = hwnd,
-        Windowed = win.TRUE,
-        SwapEffect = .DISCARD,
     }
+    renderer.command_list->ResourceBarrier(1, &to_render_target)
 
-    hr := D3D11.CreateDeviceAndSwapChain(nil, .HARDWARE, nil,{}, &feature_levels[0], 1, D3D11.SDK_VERSION, &swapchain_desc, &renderer.swapchain, &renderer.device, nil, &renderer.device_context)
-    assert(hr >= 0, "Failed to create D3D11 device and swap chain")
-}
+    rtv: D3D12.CPU_DESCRIPTOR_HANDLE
+    renderer.rtv_heap->GetCPUDescriptorHandleForHeapStart(&rtv)
+    rtv.ptr += D3D12.SIZE_T(u64(buffer_index) * u64(renderer.rtv_descriptor_size))
 
-dx11_createViewportBuffer::proc(renderer: ^Renderer, width, height: u32){
-    constants := Viewport_Constants{
-        viewport_size ={f32(width), f32(height)},
-        logical_size = LOGICAL_SIZE,
-    }
+    renderer.command_list->OMSetRenderTargets(1, &rtv, win.FALSE, nil)
 
-    desc := D3D11.BUFFER_DESC{
-        ByteWidth = u32(size_of(Viewport_Constants)),
-        Usage     = .DEFAULT,
-        BindFlags ={.CONSTANT_BUFFER},
-    }
-    data := D3D11.SUBRESOURCE_DATA{
-        pSysMem = &constants,
-    }
-
-    hr := renderer.device->CreateBuffer(&desc, &data, &renderer.viewport_buffer)
-    assert(hr >= 0, "Failed to create viewport constant buffer")
-}
-
-dx11_createRenderTarget::proc(renderer: ^Renderer){
-    back_buffer: ^D3D11.ITexture2D
-
-    hr := renderer.swapchain->GetBuffer(0, D3D11.ITexture2D_UUID, (^rawptr)(&back_buffer))
-    assert(hr >= 0, "Failed to get swap chain back buffer")
-    defer back_buffer->Release()
-
-    hr = renderer.device->CreateRenderTargetView(back_buffer, nil, &renderer.render_target)
-    assert(hr >= 0, "Failed to create render target view")
-}
-
-dx11_bindRenderTarget::proc(renderer: ^Renderer){
-    renderer.device_context->OMSetRenderTargets(1, &renderer.render_target, nil)
-}
-
-setViewport::proc(renderer: ^Renderer, width, height: u32){
-    viewport := D3D11.VIEWPORT{
-        TopLeftX = 0,
-        TopLeftY = 0,
-        Width = f32(width),
-        Height = f32(height),
-        MinDepth = 0,
-        MaxDepth = 1,
-    }
-    renderer.device_context->RSSetViewports(1, &viewport)
-    renderer.viewport_width = width
-    renderer.viewport_height = height
-}
-
-clearFrame::proc(renderer: ^Renderer){
     clear_color := CLEAR_COLOR
-    renderer.device_context->ClearRenderTargetView(renderer.render_target, &clear_color)
+    renderer.command_list->ClearRenderTargetView(rtv, &clear_color, 0, nil)
 }
 
-dx11_bindGraphicsPipeline::proc(renderer: ^Renderer){
-    renderer.device_context->OMSetBlendState(renderer.alpha_blend, nil, 0xFFFFFFFF)
-    renderer.device_context->VSSetShader(renderer.vertex_shader, nil, 0)
-    renderer.device_context->VSSetConstantBuffers(0, 1, &renderer.viewport_buffer)
-    renderer.device_context->PSSetShader(renderer.pixel_shader, nil, 0)
-    renderer.device_context->PSSetSamplers(0, 1, &renderer.image_sampler)
-    renderer.device_context->IASetInputLayout(renderer.input_layout)
+endFrame::proc(renderer: ^Renderer){
+    buffer_index := renderer.swapchain3->GetCurrentBackBufferIndex()
+    buffer := renderer.back_buffers[buffer_index]
+
+    to_present := D3D12.RESOURCE_BARRIER{
+        Type = .TRANSITION,
+        Flags = {},
+        Transition = {
+            pResource = buffer,
+            Subresource = D3D12.RESOURCE_BARRIER_ALL_SUBRESOURCES,
+            StateBefore = {.RENDER_TARGET},
+            StateAfter = {},
+        },
+    }
+
+    renderer.command_list->ResourceBarrier(1, &to_present)
+
+    hr := renderer.command_list->Close()
+    assert(hr >= 0, "Failed to close D3D12 command list")
+
+    command_lists := [1]^D3D12.ICommandList{
+        transmute(^D3D12.ICommandList)renderer.command_list,
+    }
+    renderer.command_queue->ExecuteCommandLists(1, &command_lists[0])
+
+    hr = renderer.swapchain->Present(1, {})
+    assert(hr >= 0, "Failed to present D3D12 frame")
 }
 
-bindTexture::proc(renderer: ^Renderer, texture: ^D3D11.IShaderResourceView){
-    srv := texture
-    renderer.device_context->PSSetShaderResources(0, 1, &srv)
-}
-
-presentFrame::proc(renderer: ^Renderer){
-    hr := renderer.swapchain->Present(1,{})
-    assert(hr >= 0, "Failed to present frame")
-}
-
-resizeViewport::proc(renderer: ^Renderer, width, height: u32){
+resize::proc(renderer: ^Renderer, width, height: u32){
     if width == 0 || height == 0{
         return
     }
 
-    renderer.device_context->OMSetRenderTargets(0, nil, nil)
+    wait_for_gpu(renderer)
 
-    if renderer.render_target != nil{
-        renderer.render_target->Release()
-        renderer.render_target = nil
-    }
-
-    hr := renderer.swapchain->ResizeBuffers(0, width, height, .UNKNOWN,{})
-    assert(hr >= 0, "Failed to resize swap chain buffers")
-
-    back_buffer: ^D3D11.ITexture2D
-
-    hr = renderer.swapchain->GetBuffer(0, D3D11.ITexture2D_UUID, (^rawptr)(&back_buffer))
-    assert(hr >= 0, "Failed to get resized swap chain back buffer")
-    defer back_buffer->Release()
-
-    hr = renderer.device->CreateRenderTargetView(back_buffer, nil, &renderer.render_target)
-    assert(hr >= 0, "Failed to create resized render target view")
-
-    dx11_bindRenderTarget(renderer)
-    setViewport(renderer, width, height)
-    updateViewportBuffer(renderer, width, height)
-}
-
-updateViewportBuffer::proc(renderer: ^Renderer, width, height: u32){
-    constants := Viewport_Constants{
-        viewport_size ={f32(width), f32(height)},
-        logical_size = LOGICAL_SIZE,
-    }
-
-    renderer.device_context->UpdateSubresource(transmute(^D3D11.IResource)renderer.viewport_buffer, 0, nil, &constants, 0, 0)
-}
-
-dx11_destroy::proc(renderer: ^Renderer){
-    if renderer.rectangle_batch.gpu_buffer != nil{
-        renderer.rectangle_batch.gpu_buffer->Release()
-        renderer.rectangle_batch.gpu_buffer = nil
-    }
-    delete(renderer.rectangle_batch.vertices)
-    delete(renderer.rectangle_batch.commands)
-    if renderer.button_batch.gpu_buffer != nil {
-        renderer.button_batch.gpu_buffer->Release()
-        renderer.button_batch.gpu_buffer = nil
-    }
-    delete(renderer.button_batch.vertices)
-    delete(renderer.button_batch.commands)
-    for &entry in renderer.simple_text_cache {
-        if entry.texture != nil {
-            entry.texture->Release()
+    for &buffer in renderer.back_buffers{
+        if buffer != nil {
+            buffer->Release()
+            buffer = nil
         }
-        delete(entry.text)
-    }
-    delete(renderer.simple_text_cache)
-    for texture in renderer.simple_text_transient_textures {
-        texture->Release()
-    }
-    delete(renderer.simple_text_transient_textures)
-    if renderer.simple_text_font_handle != nil {
-        RemoveFontMemResourceEx(renderer.simple_text_font_handle)
-        renderer.simple_text_font_handle = nil
     }
 
-    if renderer.viewport_buffer != nil{
-        renderer.viewport_buffer->Release()
-    }
-    if renderer.full_screen_blur_target != nil {
-        renderer.full_screen_blur_target->Release()
-    }
-    if renderer.full_screen_blur_srv != nil {
-        renderer.full_screen_blur_srv->Release()
-    }
-    if renderer.full_screen_blur_texture != nil {
-        renderer.full_screen_blur_texture->Release()
-    }
-    if renderer.full_screen_blur_shader != nil {
-        renderer.full_screen_blur_shader->Release()
-    }
-    if renderer.render_target != nil{
-        renderer.render_target->Release()
-    }
-    if renderer.input_layout != nil{
-        renderer.input_layout->Release()
-    }
-    if renderer.image_sampler != nil{
-        renderer.image_sampler->Release()
-    }
-    if renderer.alpha_blend != nil{
-        renderer.alpha_blend->Release()
-    }
-    if renderer.vertex_shader != nil{
-        renderer.vertex_shader->Release()
-    }
-    if renderer.pixel_shader != nil{
-        renderer.pixel_shader->Release()
-    }
-    if renderer.swapchain != nil{
-        renderer.swapchain->Release()
-    }
-    if renderer.device_context != nil{
-        renderer.device_context->Release()
-    }
-    if renderer.device != nil{
-        renderer.device->Release()
-    }
+    hr := renderer.swapchain->ResizeBuffers( 2, width, height, .R8G8B8A8_UNORM, {}, )
+    assert(hr >= 0, "Failed to resize DX12 swap chain")
+
+    renderer.viewport_width = width
+    renderer.viewport_height = height
+    recreateBackBufferViews(renderer)
+}
+
+setViewportSize::proc(renderer: ^Renderer, width, height: u32){
+	renderer.viewport_width = width
+	renderer.viewport_height = height
+}
+
+destroy::proc(renderer: ^Renderer){
+	if renderer.command_queue != nil && renderer.fence != nil {
+		wait_for_gpu(renderer)
+	}
+	for &entry in renderer.simple_text_cache {
+		if entry.texture.resource != nil { entry.texture.resource->Release() }
+		delete(entry.text)
+	}
+	delete(renderer.simple_text_cache)
+	delete(renderer.free_srv_descriptors)
+	if renderer.image_texture.resource != nil { renderer.image_texture.resource->Release() }
+	if renderer.blur_texture.resource != nil { renderer.blur_texture.resource->Release() }
+	if renderer.rectangle_batch.upload_buffer != nil { renderer.rectangle_batch.upload_buffer->Release() }
+	for &buffer in renderer.back_buffers {
+		if buffer != nil { buffer->Release(); buffer = nil }
+	}
+	if renderer.pipeline_state != nil { renderer.pipeline_state->Release() }
+	if renderer.blur_pipeline_state != nil { renderer.blur_pipeline_state->Release() }
+	if renderer.root_signature != nil { renderer.root_signature->Release() }
+	if renderer.command_list != nil { renderer.command_list->Release() }
+	if renderer.command_allocator != nil { renderer.command_allocator->Release() }
+	if renderer.rtv_heap != nil { renderer.rtv_heap->Release() }
+	if renderer.srv_heap != nil { renderer.srv_heap->Release() }
+	if renderer.fence != nil { renderer.fence->Release() }
+	if renderer.fence_event != nil { win.CloseHandle(renderer.fence_event) }
+	if renderer.simple_text_font_handle != nil { RemoveFontMemResourceEx(renderer.simple_text_font_handle) }
+	if renderer.swapchain3 != nil { renderer.swapchain3->Release() }
+	if renderer.swapchain != nil { renderer.swapchain->Release() }
+	if renderer.command_queue != nil { renderer.command_queue->Release() }
+	if renderer.device != nil { renderer.device->Release() }
+	renderer^ = {}
 }

@@ -3,20 +3,18 @@ package graphics
 import win "core:sys/windows"
 import "core:unicode/utf16"
 import "core:strings"
-import D3D11 "vendor:directx/d3d11"
-import DXGI "vendor:directx/dxgi"
 
 foreign import gdi32_font_cleanup "system:Gdi32.lib"
-foreign gdi32_font_cleanup {
+foreign gdi32_font_cleanup{
     RemoveFontMemResourceEx::proc "system" (handle: win.HANDLE) -> win.BOOL ---
 }
 
-Simple_Text_Bitmap::struct {
+Simple_Text_Bitmap::struct{
     width, height: i32,
     pixels: [][4]u8,
 }
 
-loadSimpleTextFont::proc() -> win.HANDLE {
+loadSimpleTextFont::proc() -> win.HANDLE{
     module := win.HMODULE(win.GetModuleHandleW(nil))
     resource_name: [5]u16
     name_len := utf16.encode_string(resource_name[:], "FONT")
@@ -36,79 +34,71 @@ loadSimpleTextFont::proc() -> win.HANDLE {
     return handle
 }
 
-drawSimpleText::proc(renderer: ^Renderer, text: string, size: f32, x, y: f32) {
+drawSimpleText::proc(renderer: ^Renderer, text: string, size: f32, x, y: f32){
     pixel_size := i32(size)
     if len(text) == 0 || pixel_size <= 0 {
         return
     }
 
     entry := getOrCreateSimpleText(renderer, text, pixel_size)
-    queueTexturedRect(&renderer.rectangle_batch, entry.texture, Rect2D{
+	QueueTexturedRect(renderer, entry.texture, Rect2D{
         x = x,
         y = y,
         width = f32(entry.width),
         height = f32(entry.height),
+		color = {1, 1, 1, 1},
     })
 }
 
-getOrCreateSimpleText::proc(renderer: ^Renderer, text: string, size: i32) -> Simple_Text_Cache_Entry {
-    for &entry in renderer.simple_text_cache {
-        if entry.text == text && entry.size == size {
+getOrCreateSimpleText::proc(renderer: ^Renderer, text: string, size: i32) -> SimpleTextCacheEntry {
+    for &entry in renderer.simple_text_cache{
+        if entry.text == text && entry.size == size{
             entry.last_used_frame = renderer.frame_index
             return entry
         }
     }
-
-    if len(renderer.simple_text_cache) >= MAX_CACHED_SIMPLE_TEXTS {
-        evictUnusedSimpleText(renderer)
-    }
+	if len(renderer.simple_text_cache) >= MAX_CACHED_SIMPLE_TEXTS{
+		evictUnusedSimpleText(renderer)
+	}
 
     bitmap := rasterizeSimpleText(text, size)
     defer delete(bitmap.pixels)
-    texture := createSimpleTextTexture(renderer, bitmap)
-
-    if len(renderer.simple_text_cache) >= MAX_CACHED_SIMPLE_TEXTS {
-        append(&renderer.simple_text_transient_textures, texture)
-        return Simple_Text_Cache_Entry{
-            size = size,
-            width = bitmap.width,
-            height = bitmap.height,
-            texture = texture,
-            last_used_frame = renderer.frame_index,
-        }
-    }
+	texture := createTextureFromRGBA(renderer, bitmap.pixels, u32(bitmap.width), u32(bitmap.height))
 
     text_copy, err := strings.clone(text)
     assert(err == nil, "Could not store text cache key")
 
-    append(&renderer.simple_text_cache, Simple_Text_Cache_Entry{
+    append(&renderer.simple_text_cache, SimpleTextCacheEntry{
         text = text_copy,
         size = size,
         width = bitmap.width,
         height = bitmap.height,
-        texture = texture,
+		texture = texture,
         last_used_frame = renderer.frame_index,
     })
     return renderer.simple_text_cache[len(renderer.simple_text_cache)-1]
 }
 
-evictUnusedSimpleText::proc(renderer: ^Renderer) {
-    i := 0
-    for i < len(renderer.simple_text_cache) {
-        entry := &renderer.simple_text_cache[i]
-        if entry.last_used_frame == renderer.frame_index {
-            i += 1
-            continue
-        }
-
-        entry.texture->Release()
-        delete(entry.text)
-        last := len(renderer.simple_text_cache) - 1
-        if i != last {
-            renderer.simple_text_cache[i] = renderer.simple_text_cache[last]
-        }
-        pop(&renderer.simple_text_cache)
-    }
+evictUnusedSimpleText::proc(renderer: ^Renderer){
+	wait_for_gpu(renderer)
+	i := 0
+	for i < len(renderer.simple_text_cache) {
+		entry := &renderer.simple_text_cache[i]
+		if entry.last_used_frame == renderer.frame_index {
+			i += 1
+			continue
+		}
+		releaseTexture(renderer, &entry.texture)
+		delete(entry.text)
+		last := len(renderer.simple_text_cache) - 1
+		if i != last {
+			renderer.simple_text_cache[i] = renderer.simple_text_cache[last]
+		}
+		pop(&renderer.simple_text_cache)
+		if len(renderer.simple_text_cache) < MAX_CACHED_SIMPLE_TEXTS {
+			break
+		}
+	}
 }
 
 rasterizeSimpleText::proc(text: string, size: i32) -> Simple_Text_Bitmap {
@@ -181,29 +171,3 @@ rasterizeSimpleText::proc(text: string, size: i32) -> Simple_Text_Bitmap {
     return Simple_Text_Bitmap{width, height, rgba}
 }
 
-createSimpleTextTexture::proc(renderer: ^Renderer, bitmap: Simple_Text_Bitmap) -> ^D3D11.IShaderResourceView {
-    desc := D3D11.TEXTURE2D_DESC{
-        Width = u32(bitmap.width),
-        Height = u32(bitmap.height),
-        MipLevels = 1,
-        ArraySize = 1,
-        Format = DXGI.FORMAT.R8G8B8A8_UNORM,
-        SampleDesc = {Count = 1, Quality = 0},
-        Usage = .DEFAULT,
-        BindFlags = {.SHADER_RESOURCE},
-    }
-    initial_data := D3D11.SUBRESOURCE_DATA{
-        pSysMem = raw_data(bitmap.pixels),
-        SysMemPitch = u32(bitmap.width * 4),
-    }
-    texture: ^D3D11.ITexture2D
-    hr := renderer.device->CreateTexture2D(&desc, &initial_data, &texture)
-    assert(hr >= 0, "Could not create text texture")
-
-    srv: ^D3D11.IShaderResourceView
-    resource := transmute(^D3D11.IResource)texture
-    hr = renderer.device->CreateShaderResourceView(resource, nil, &srv)
-    texture->Release()
-    assert(hr >= 0, "Could not create text shader resource view")
-    return srv
-}

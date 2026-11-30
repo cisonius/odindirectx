@@ -11,11 +11,10 @@ Button_Input_State::struct{
     pressed_button: int,
 }
 
-drawButtons::proc(renderer: ^Renderer, buttons: []Button, batch: ^Vertex_Batch){
+queueButtons::proc(renderer: ^Renderer, buttons: []Button){
     for button in buttons{
-        queueRect(batch, button.rect)
+        queueRect(renderer, button.rect)
     }
-    drawRectangleBatch(renderer, batch)
 }
 
 handleButtonInput::proc(buttons: []Button, input: ^Button_Input_State, game_state: ^game.GameState, viewport_width, viewport_height: u32){

@@ -4,11 +4,11 @@ import gx "graphics"
 import game "game"
 import win "core:sys/windows"
 
-createDemoButtons::proc() -> [3]gx.Button {
+createDemoButtons::proc() -> [3]gx.Button{
     return [3]gx.Button{
         gx.Button{
             rect = gx.Rect2D{x = 100, y = 400, width = 180, height = 60, color = {0.2, 0.7, 0.3, 1}},
-            callback = proc(game_state: ^game.GameState) {
+            callback = proc(game_state: ^game.GameState){
                 win.PostQuitMessage(0)
             },
         },
@@ -37,7 +37,7 @@ createDemoMeshes::proc(renderer: ^gx.Renderer) -> (tri_mesh, quad_mesh: gx.Mesh)
 
     quad_indices := []u32{0, 1, 2, 0, 2, 3}
 
-    tri_mesh, _  = gx.createMesh(renderer.device, tri_verts)
-    quad_mesh, _ = gx.createMesh(renderer.device, quad_verts, quad_indices)
+    tri_mesh, _  = gx.createMesh(renderer, tri_verts)
+    quad_mesh, _ = gx.createMesh(renderer, quad_verts, quad_indices)
     return tri_mesh, quad_mesh
 }

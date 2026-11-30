@@ -1,32 +1,21 @@
 package graphics
-import asset "../assets"
 
-draw::proc(renderer: ^Renderer, meshes: []Mesh, buttons: []Button, assets: ^asset.Manager){
-    renderer.frame_index += 1
-    clearFrame(renderer)
-    dx11_bindGraphicsPipeline(renderer)
+draw::proc(renderer: ^Renderer, meshes: []Mesh, buttons: []Button){
+	renderer.frame_index += 1
+	if renderer.image_texture.width > 0{
+		drawFullScreenImage(renderer, renderer.image_texture)
+		display_width: f32 = 300
+		display_height := display_width * f32(renderer.image_texture.height) / f32(renderer.image_texture.width)
+		QueueTexturedRect(renderer, renderer.image_texture, Rect2D{x = 850, y = 100, width = display_width, height = display_height, color = {1, 1, 1, 1}})
+	}
+	drawSimpleText(renderer, "Hi", 32, 100, 260)
+	queueButtons(renderer, buttons)
+	drawOverlay(renderer)
 
-    baltimore_srv := asset.getSrv(assets, "BALTIMORE_PNG")
-    image_width, image_height := asset.getDimensions(assets, "BALTIMORE_PNG")
-    display_width: f32 = 300
-    display_height := display_width * f32(image_height) / f32(image_width)
-    baltimore_rect := Rect2D{x = 850, y = 100, width = display_width, height = display_height}
-    queueTexturedRect(&renderer.rectangle_batch, baltimore_srv, baltimore_rect)
-    
-    drawSimpleText(renderer, "Hi", 32, 100, 260)
-
-    drawRectangleBatch(renderer, &renderer.rectangle_batch)
-    for texture in renderer.simple_text_transient_textures{
-        texture->Release()
-    }
-    clear(&renderer.simple_text_transient_textures)
-    evictUnusedSimpleText(renderer)
-
-    drawButtons(renderer, buttons, &renderer.button_batch)
-
-    drawFullScreenImage(renderer, baltimore_srv, f32(image_width), f32(image_height))
-
-    overlay(renderer)
-
-    presentFrame(renderer)
+	beginFrame(renderer)
+	flushRectangleBatch(renderer)
+	for mesh in meshes {
+		drawMesh(renderer, mesh)
+	}
+	endFrame(renderer)
 }

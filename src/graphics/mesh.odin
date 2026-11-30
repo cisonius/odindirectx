@@ -1,65 +1,91 @@
 package graphics
-import D3D11 "vendor:directx/d3d11"
 
-createMesh::proc(device: ^D3D11.IDevice, vertices: []Vertex, indices: []u32 = nil, topology: D3D11.PRIMITIVE_TOPOLOGY = .TRIANGLELIST) -> (mesh: Mesh, ok: bool){
-    if len(vertices) == 0{
-        return {}, false
-    }
+import D3D12 "vendor:directx/d3d12"
 
-    vb_desc := D3D11.BUFFER_DESC{
-        ByteWidth = u32(len(vertices) * size_of(Vertex)),
-        Usage     = .IMMUTABLE,
-        BindFlags = {.VERTEX_BUFFER},
-    }
-    vb_data := D3D11.SUBRESOURCE_DATA{
-        pSysMem = raw_data(vertices),
-    }
-    hr := device->CreateBuffer(&vb_desc, &vb_data, &mesh.vertex_buffer)
-    assert(hr >= 0, "Failed to create vertex buffer")
+createMesh::proc(renderer: ^Renderer, vertices: []Vertex, indices: []u32 = nil, topology: D3D12.PRIMITIVE_TOPOLOGY = .TRIANGLELIST) -> (mesh: Mesh, ok: bool){
+	if len(vertices) == 0{
+		return {}, false
+	}
 
-    mesh.vertex_count = u32(len(vertices))
-    mesh.topology = topology
+	vertex_bytes := u32(len(vertices) * size_of(Vertex))
+	mesh.vertex_buffer = createUploadBuffer(renderer, raw_data(vertices), vertex_bytes)
+	mesh.vertex_view = {
+		BufferLocation = mesh.vertex_buffer->GetGPUVirtualAddress(),
+		SizeInBytes = vertex_bytes,
+		StrideInBytes = u32(size_of(Vertex)),
+	}
+	mesh.vertex_count = u32(len(vertices))
+	mesh.topology = topology
 
-    if len(indices) > 0{
-        ib_desc := D3D11.BUFFER_DESC{
-            ByteWidth = u32(len(indices) * size_of(u32)),
-            Usage     = .IMMUTABLE,
-            BindFlags = {.INDEX_BUFFER},
-        }
-        ib_data := D3D11.SUBRESOURCE_DATA{
-            pSysMem = raw_data(indices),
-        }
-        hr = device->CreateBuffer(&ib_desc, &ib_data, &mesh.index_buffer)
-        assert(hr >= 0, "Failed to create index buffer")
-        mesh.index_count = u32(len(indices))
-    }
+	if len(indices) > 0{
+		index_bytes := u32(len(indices) * size_of(u32))
+		mesh.index_buffer = createUploadBuffer(renderer, raw_data(indices), index_bytes)
+		mesh.index_view = {
+			BufferLocation = mesh.index_buffer->GetGPUVirtualAddress(),
+			SizeInBytes = index_bytes,
+			Format = .R32_UINT,
+		}
+		mesh.index_count = u32(len(indices))
+	}
 
-    return mesh, true
+	return mesh, true
+}
+
+createUploadBuffer::proc(renderer: ^Renderer, source: rawptr, byte_count: u32) -> ^D3D12.IResource{
+	heap_properties := D3D12.HEAP_PROPERTIES{
+		Type = .UPLOAD,
+		CreationNodeMask = 1,
+		VisibleNodeMask = 1,
+	}
+	resource_desc := D3D12.RESOURCE_DESC{
+		Dimension = .BUFFER,
+		Width = u64(byte_count),
+		Height = 1,
+		DepthOrArraySize = 1,
+		MipLevels = 1,
+		Format = .UNKNOWN,
+		SampleDesc = {Count = 1, Quality = 0},
+		Layout = .ROW_MAJOR,
+	}
+
+	resource: ^D3D12.IResource
+	hr := renderer.device->CreateCommittedResource( &heap_properties, {}, &resource_desc, D3D12.RESOURCE_STATE_GENERIC_READ, nil, D3D12.IResource_UUID, transmute(^rawptr)(&resource))
+	assert(hr >= 0, "Failed to create DX12 mesh upload buffer")
+
+	read_range := D3D12.RANGE{Begin = 0, End = 0}
+	mapped: rawptr
+	hr = resource->Map(0, &read_range, &mapped)
+	assert(hr >= 0, "Failed to map DX12 mesh upload buffer")
+	copy(([^]u8)(mapped)[:int(byte_count)], ([^]u8)(source)[:int(byte_count)])
+	resource->Unmap(0, nil)
+	return resource
 }
 
 drawMesh::proc(renderer: ^Renderer, mesh: Mesh){
-    stride := u32(size_of(Vertex))
-    offset: u32 = 0
-    vertex_buffer := mesh.vertex_buffer
+	if mesh.vertex_buffer == nil || mesh.vertex_count == 0{
+		return
+	}
 
-    renderer.device_context->IASetVertexBuffers(0, 1, &vertex_buffer, &stride, &offset)
-    renderer.device_context->IASetPrimitiveTopology(mesh.topology)
-
-    if mesh.index_buffer != nil && mesh.index_count > 0{
-        renderer.device_context->IASetIndexBuffer(mesh.index_buffer, .R32_UINT, 0)
-        renderer.device_context->DrawIndexed(mesh.index_count, 0, 0)
-    } else{
-        renderer.device_context->Draw(mesh.vertex_count, 0)
-    }
+	vertex_view := mesh.vertex_view
+	renderer.command_list->IASetVertexBuffers(0, 1, &vertex_view)
+	renderer.command_list->IASetPrimitiveTopology(mesh.topology)
+	if mesh.index_buffer != nil && mesh.index_count > 0{
+		index_view := mesh.index_view
+		renderer.command_list->IASetIndexBuffer(&index_view)
+		renderer.command_list->DrawIndexedInstanced(mesh.index_count, 1, 0, 0, 0)
+	} else {
+		renderer.command_list->DrawInstanced(mesh.vertex_count, 1, 0, 0)
+	}
 }
 
 destroyMesh::proc(mesh: ^Mesh){
-    if mesh.index_buffer != nil{
-        mesh.index_buffer->Release()
-        mesh.index_buffer = nil
-    }
-    if mesh.vertex_buffer != nil{
-        mesh.vertex_buffer->Release()
-        mesh.vertex_buffer = nil
-    }
+	if mesh.index_buffer != nil{
+		mesh.index_buffer->Release()
+		mesh.index_buffer = nil
+	}
+	if mesh.vertex_buffer != nil{
+		mesh.vertex_buffer->Release()
+		mesh.vertex_buffer = nil
+	}
+	mesh^ = {}
 }

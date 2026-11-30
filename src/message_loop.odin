@@ -1,7 +1,6 @@
 package main
 
 import gx "graphics"
-import asset "assets"
 import win "core:sys/windows"
 import "base:runtime"
 import game "game"
@@ -12,7 +11,6 @@ App_State::struct{
     meshes:   []gx.Mesh,
     buttons:  []gx.Button,
     button_input: gx.Button_Input_State,
-    assets:   ^asset.Manager,
     fullscreen: bool,
     windowed_style: win.LONG_PTR,
     windowed_rect: win.RECT,
@@ -32,17 +30,17 @@ winProc::proc "stdcall" (hwnd: win.HWND, msg: win.UINT, w: win.WPARAM, l: win.LP
             if state != nil{
                 width := u32(win.LOWORD(l))
                 height := u32(win.HIWORD(l))
-                gx.resizeViewport(state.renderer, width, height)
+                gx.resize(state.renderer, width, height)
             }
             return 0
         case win.WM_ENTERSIZEMOVE:
             win.SetTimer(hwnd, RESIZE_RENDER_TIMER, 16, nil)
             return 0
         case win.WM_TIMER:
-            if w == win.WPARAM(RESIZE_RENDER_TIMER) {
+            if w == win.WPARAM(RESIZE_RENDER_TIMER){
                 state := (^App_State)(uintptr(win.GetWindowLongPtrW(hwnd, win.GWLP_USERDATA)))
                 if state != nil {
-                    gx.draw(state.renderer, state.meshes, state.buttons, state.assets)
+                    gx.draw(state.renderer, state.meshes, state.buttons)
                 }
             }
             return 0
@@ -77,7 +75,7 @@ runMessageLoop::proc(state: ^App_State){
             break
         }
 
-        if gx.wasKeyPressed(u32(win.VK_F11)) {
+        if gx.wasKeyPressed(u32(win.VK_F11)){
             toggleFullscreen(state.hwnd, state)
         }
         if gx.wasKeyPressed(u32(win.VK_ESCAPE)){
@@ -93,6 +91,6 @@ runMessageLoop::proc(state: ^App_State){
 
         //handleInput(&game)
         //updateGame(&game, delta_time)
-        gx.draw(state.renderer, state.meshes, state.buttons, state.assets)
+        gx.draw(state.renderer, state.meshes, state.buttons)
     }
 }
