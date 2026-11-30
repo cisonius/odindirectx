@@ -14,7 +14,7 @@ Renderer::struct{
 	rtv_heap: ^D3D12.IDescriptorHeap,
 	back_buffers: [2]^D3D12.IResource,
 	rtv_descriptor_size: u32,
-	
+
 	command_allocator: ^D3D12.ICommandAllocator,
 	command_list: ^D3D12.IGraphicsCommandList,
 
@@ -24,7 +24,6 @@ Renderer::struct{
 
 	root_signature: ^D3D12.IRootSignature,
 	pipeline_state: ^D3D12.IPipelineState,
-	blur_pipeline_state: ^D3D12.IPipelineState,
 
 	srv_heap: ^D3D12.IDescriptorHeap,
 	null_srv_gpu_handle: D3D12.GPU_DESCRIPTOR_HANDLE,
@@ -34,11 +33,8 @@ Renderer::struct{
     next_srv_descriptor: u32,
 	free_srv_descriptors: [dynamic]u32,
 
-    image_texture: Texture,
-    rectangle_batch: RectangleBatch,
-	blur_texture: Texture,
-	blur_rtv_handle: D3D12.CPU_DESCRIPTOR_HANDLE,
-	blur_width, blur_height: u32,
+	image_texture: Texture,
+	rectangle_batch: RectangleBatch,
 
 	simple_text_font_handle: win.HANDLE,
 	simple_text_cache: [dynamic]SimpleTextCacheEntry,
@@ -64,7 +60,6 @@ allocateSRV::proc(renderer: ^Renderer, cpu: ^D3D12.CPU_DESCRIPTOR_HANDLE, gpu: ^
 
     cpu.ptr += D3D12.SIZE_T(offset)
     gpu.ptr += offset
-
 }
 
 releaseTexture::proc(renderer: ^Renderer, texture: ^Texture){
@@ -93,7 +88,7 @@ queueRect::proc(renderer: ^Renderer, rect: Rect2D){
 	appendRectangleVertices(renderer, vertices[:], renderer.null_srv_gpu_handle)
 }
 
-QueueTexturedRect::proc(renderer: ^Renderer, texture: Texture, rect: Rect2D){
+queueTexturedRect::proc(renderer: ^Renderer, texture: Texture, rect: Rect2D){
 	left := rect.x
 	top := rect.y
 	right := rect.x + rect.width
@@ -377,7 +372,7 @@ createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height:
     }
 }
 
-wait_for_gpu::proc(renderer: ^Renderer){
+wait_for_gpu::proc(renderer: ^Renderer){ //todo eventually maybe: no more waiting
     renderer.fence_value += 1
 
     hr := renderer.command_queue->Signal(renderer.fence, renderer.fence_value)
@@ -511,17 +506,12 @@ resize::proc(renderer: ^Renderer, width, height: u32){
         }
     }
 
-    hr := renderer.swapchain->ResizeBuffers( 2, width, height, .R8G8B8A8_UNORM, {}, )
+    hr := renderer.swapchain->ResizeBuffers(2, width, height, .R8G8B8A8_UNORM, {})
     assert(hr >= 0, "Failed to resize DX12 swap chain")
 
     renderer.viewport_width = width
     renderer.viewport_height = height
     recreateBackBufferViews(renderer)
-}
-
-setViewportSize::proc(renderer: ^Renderer, width, height: u32){
-	renderer.viewport_width = width
-	renderer.viewport_height = height
 }
 
 destroy::proc(renderer: ^Renderer){
@@ -535,13 +525,11 @@ destroy::proc(renderer: ^Renderer){
 	delete(renderer.simple_text_cache)
 	delete(renderer.free_srv_descriptors)
 	if renderer.image_texture.resource != nil { renderer.image_texture.resource->Release() }
-	if renderer.blur_texture.resource != nil { renderer.blur_texture.resource->Release() }
 	if renderer.rectangle_batch.upload_buffer != nil { renderer.rectangle_batch.upload_buffer->Release() }
 	for &buffer in renderer.back_buffers {
 		if buffer != nil { buffer->Release(); buffer = nil }
 	}
 	if renderer.pipeline_state != nil { renderer.pipeline_state->Release() }
-	if renderer.blur_pipeline_state != nil { renderer.blur_pipeline_state->Release() }
 	if renderer.root_signature != nil { renderer.root_signature->Release() }
 	if renderer.command_list != nil { renderer.command_list->Release() }
 	if renderer.command_allocator != nil { renderer.command_allocator->Release() }

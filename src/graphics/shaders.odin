@@ -5,7 +5,6 @@ import d3d_common "vendor:directx/d3d_common"
 
 VERTEX_SHADER_SOURCE :: #load("../../resources/shaders/vertex.hlsl", string)
 PIXEL_SHADER_SOURCE  :: #load("../../resources/shaders/pixel.hlsl", string)
-FULL_SCREEN_BLUR_SHADER_SOURCE :: #load("../../resources/shaders/full_screen_blur.hlsl", string)
 
 compileShader::proc(source: string, source_name, entry_point, target: cstring) -> ^d3d_common.ID3D10Blob{
 	shader: ^d3d_common.ID3D10Blob

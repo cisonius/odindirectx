@@ -37,6 +37,6 @@ drawFullScreenImage::proc(renderer: ^Renderer, image: Texture){
 		return
 	}
 	layout := fullScreenImageLayout( f32(image.width), f32(image.height), LOGICAL_SIZE[0], LOGICAL_SIZE[1], )
-	QueueTexturedRect(renderer, image, layout.background)
-	QueueTexturedRect(renderer, image, layout.foreground)
+	queueTexturedRect(renderer, image, layout.background)
+	queueTexturedRect(renderer, image, layout.foreground)
 }
