@@ -76,16 +76,16 @@ Viewport_Constants::struct{
     logical_size:  [2]f32,
 }
 
-init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
+dx11_init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
     renderer: Renderer
 
-    createDeviceAndSwapChain(&renderer, hwnd, width, height)
-    createViewportBuffer(&renderer, width, height)
-    createRenderTarget(&renderer)
+    dx11_createDeviceAndSwapChain(&renderer, hwnd, width, height)
+    dx11_createViewportBuffer(&renderer, width, height)
+    dx11_createRenderTarget(&renderer)
     createShaders(&renderer)
     createAlphaBlend(&renderer)
     renderer.simple_text_font_handle = loadSimpleTextFont()
-    bindRenderTarget(&renderer)
+    dx11_bindRenderTarget(&renderer)
     setViewport(&renderer, width, height)
 
     return renderer
@@ -104,7 +104,7 @@ createAlphaBlend::proc(renderer: ^Renderer){
     assert(hr >= 0, "Failed to create alpha blend state")
 }
 
-createDeviceAndSwapChain::proc(renderer: ^Renderer, hwnd: win.HWND, width, height: u32){
+dx11_createDeviceAndSwapChain::proc(renderer: ^Renderer, hwnd: win.HWND, width, height: u32){
     feature_levels := [1]D3D11.FEATURE_LEVEL{._11_0}
 
     swapchain_desc := DXGI.SWAP_CHAIN_DESC{
@@ -131,7 +131,7 @@ createDeviceAndSwapChain::proc(renderer: ^Renderer, hwnd: win.HWND, width, heigh
     assert(hr >= 0, "Failed to create D3D11 device and swap chain")
 }
 
-createViewportBuffer::proc(renderer: ^Renderer, width, height: u32){
+dx11_createViewportBuffer::proc(renderer: ^Renderer, width, height: u32){
     constants := Viewport_Constants{
         viewport_size ={f32(width), f32(height)},
         logical_size = LOGICAL_SIZE,
@@ -150,7 +150,7 @@ createViewportBuffer::proc(renderer: ^Renderer, width, height: u32){
     assert(hr >= 0, "Failed to create viewport constant buffer")
 }
 
-createRenderTarget::proc(renderer: ^Renderer){
+dx11_createRenderTarget::proc(renderer: ^Renderer){
     back_buffer: ^D3D11.ITexture2D
 
     hr := renderer.swapchain->GetBuffer(0, D3D11.ITexture2D_UUID, (^rawptr)(&back_buffer))
@@ -161,7 +161,7 @@ createRenderTarget::proc(renderer: ^Renderer){
     assert(hr >= 0, "Failed to create render target view")
 }
 
-bindRenderTarget::proc(renderer: ^Renderer){
+dx11_bindRenderTarget::proc(renderer: ^Renderer){
     renderer.device_context->OMSetRenderTargets(1, &renderer.render_target, nil)
 }
 
@@ -184,7 +184,7 @@ clearFrame::proc(renderer: ^Renderer){
     renderer.device_context->ClearRenderTargetView(renderer.render_target, &clear_color)
 }
 
-bindGraphicsPipeline::proc(renderer: ^Renderer){
+dx11_bindGraphicsPipeline::proc(renderer: ^Renderer){
     renderer.device_context->OMSetBlendState(renderer.alpha_blend, nil, 0xFFFFFFFF)
     renderer.device_context->VSSetShader(renderer.vertex_shader, nil, 0)
     renderer.device_context->VSSetConstantBuffers(0, 1, &renderer.viewport_buffer)
@@ -227,7 +227,7 @@ resizeViewport::proc(renderer: ^Renderer, width, height: u32){
     hr = renderer.device->CreateRenderTargetView(back_buffer, nil, &renderer.render_target)
     assert(hr >= 0, "Failed to create resized render target view")
 
-    bindRenderTarget(renderer)
+    dx11_bindRenderTarget(renderer)
     setViewport(renderer, width, height)
     updateViewportBuffer(renderer, width, height)
 }
@@ -241,7 +241,7 @@ updateViewportBuffer::proc(renderer: ^Renderer, width, height: u32){
     renderer.device_context->UpdateSubresource(transmute(^D3D11.IResource)renderer.viewport_buffer, 0, nil, &constants, 0, 0)
 }
 
-destroy::proc(renderer: ^Renderer){
+dx11_destroy::proc(renderer: ^Renderer){
     if renderer.rectangle_batch.gpu_buffer != nil{
         renderer.rectangle_batch.gpu_buffer->Release()
         renderer.rectangle_batch.gpu_buffer = nil

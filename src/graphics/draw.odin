@@ -4,7 +4,7 @@ import asset "../assets"
 draw::proc(renderer: ^Renderer, meshes: []Mesh, buttons: []Button, assets: ^asset.Manager){
     renderer.frame_index += 1
     clearFrame(renderer)
-    bindGraphicsPipeline(renderer)
+    dx11_bindGraphicsPipeline(renderer)
 
     baltimore_srv := asset.getSrv(assets, "BALTIMORE_PNG")
     image_width, image_height := asset.getDimensions(assets, "BALTIMORE_PNG")

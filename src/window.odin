@@ -20,8 +20,37 @@ runWindow::proc(title: string, width, height: i32, title_bar_color: i32 = 0, win
 
     hwnd, window_width, window_height := createWindow(title, width, height, title_bar_color, windowed_mode, icon)
 
-    renderer := gx.init(hwnd, u32(window_width), u32(window_height))
-    defer gx.destroy(&renderer)
+    dx12 := gx.dx12_init(hwnd, u32(window_width), u32(window_height))
+    defer gx.dx12_destroy(&dx12)
+
+    win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
+    win.UpdateWindow(hwnd)
+
+    msg: win.MSG
+    running := true
+    for running {
+        for win.PeekMessageW(&msg, nil, 0, 0, win.PM_REMOVE) != win.FALSE {
+            if msg.message == win.WM_QUIT {
+                running = false
+                break
+            }
+            if msg.message == win.WM_SIZE {
+                width := u32(win.LOWORD(msg.lParam))
+                height := u32(win.HIWORD(msg.lParam))
+                gx.dx12_resize(&dx12, width, height)
+            }
+            win.TranslateMessage(&msg)
+            win.DispatchMessageW(&msg)
+        }
+
+        if running {
+            gx.dx12_render_clear_frame(&dx12)
+            win.Sleep(16)
+        }
+    }
+    /*
+    renderer := gx.dx11_init(hwnd, u32(window_width), u32(window_height))
+    defer gx.dx11_destroy(&renderer)
 
     assets := asset.init(renderer.device)
     defer asset.destroy(&assets)
@@ -46,7 +75,7 @@ runWindow::proc(title: string, width, height: i32, title_bar_color: i32 = 0, win
     win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
     win.UpdateWindow(hwnd)
 
-    runMessageLoop(&state)
+    runMessageLoop(&state) */
 }
 
 createWindow::proc(title: string, width, height: i32, title_bar_color, windowed_mode: i32, icon: win.HICON) -> (hwnd: win.HWND, window_width, window_height: i32){

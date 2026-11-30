@@ -32,21 +32,21 @@ drawFullScreenImage::proc(renderer: ^Renderer, image: ^D3D11.IShaderResourceView
     queueTexturedRect(&renderer.rectangle_batch, image, layout.background)
     drawRectangleBatch(renderer, &renderer.rectangle_batch)
 
-    bindRenderTarget(renderer)
+    dx11_bindRenderTarget(renderer)
     setViewport(renderer, renderer.viewport_width, renderer.viewport_height)
     updateViewportBuffer(renderer, renderer.viewport_width, renderer.viewport_height)
-    bindGraphicsPipeline(renderer)
+    dx11_bindGraphicsPipeline(renderer)
 
     queueTexturedRect(&renderer.rectangle_batch, renderer.full_screen_blur_srv, output_background_rect)
     queueTexturedRect(&renderer.rectangle_batch, image, layout.foreground)
     drawRectangleBatch(renderer, &renderer.rectangle_batch)
 }
 
-Full_Screen_Image_Layout::struct {
+Full_Screen_Image_Layout::struct{
     background, foreground: Rect2D
 }
 
-fullScreenImageLayout::proc(image_width, image_height, screen_width, screen_height: f32) -> Full_Screen_Image_Layout {
+fullScreenImageLayout::proc(image_width, image_height, screen_width, screen_height: f32) -> Full_Screen_Image_Layout{
     if image_width <= 0 || image_height <= 0 || screen_width <= 0 || screen_height <= 0 {
         return {}
     }

@@ -3,3 +3,4 @@
 !*.odin
 !*.hlsl
 !.gitignore
+/zdeprecate/*
