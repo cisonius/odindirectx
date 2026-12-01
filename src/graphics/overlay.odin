@@ -14,11 +14,11 @@ FPSTracker::struct{
 
 fps_tracker: FPSTracker
 
-drawOverlay::proc(renderer: ^Renderer){
+queueOverlay::proc(renderer: ^Renderer){
 	drawFpsTracker(renderer)
 	label := fmt.aprintf("Resolution: %dx%d", renderer.viewport_width, renderer.viewport_height)
 	defer delete(label)
-	drawSimpleText(renderer, label, 24, 20, 54)
+	queueSimpleText(renderer, label, 24, 20, 54)
 }
 
 drawFpsTracker::proc(renderer: ^Renderer){
@@ -37,5 +37,5 @@ drawFpsTracker::proc(renderer: ^Renderer){
 	}
 	label := fmt.aprintf("FPS: %d", fps_tracker.fps)
 	defer delete(label)
-	drawSimpleText(renderer, label, 24, 20, 20)
+	queueSimpleText(renderer, label, 24, 20, 20)
 }

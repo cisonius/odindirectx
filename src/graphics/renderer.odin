@@ -33,7 +33,6 @@ Renderer::struct{
     next_srv_descriptor: u32,
 	free_srv_descriptors: [dynamic]u32,
 
-	image_texture: Texture,
 	rectangle_batch: RectangleBatch,
 
 	simple_text_font_handle: win.HANDLE,
@@ -524,7 +523,7 @@ destroy::proc(renderer: ^Renderer){
 	}
 	delete(renderer.simple_text_cache)
 	delete(renderer.free_srv_descriptors)
-	if renderer.image_texture.resource != nil { renderer.image_texture.resource->Release() }
+	if full_screen_image_texture.resource != nil { full_screen_image_texture.resource->Release() }
 	if renderer.rectangle_batch.upload_buffer != nil { renderer.rectangle_batch.upload_buffer->Release() }
 	for &buffer in renderer.back_buffers {
 		if buffer != nil { buffer->Release(); buffer = nil }

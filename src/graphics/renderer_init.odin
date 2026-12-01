@@ -19,7 +19,7 @@ init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
 	createFence(&renderer)
 	renderer.simple_text_font_handle = loadSimpleTextFont()
 
-    renderer.image_texture = loadPng(&renderer, "BALTIMORE_PNG")
+    full_screen_image_texture = loadPng(&renderer, "BALTIMORE_PNG")
 
 	return renderer
 }

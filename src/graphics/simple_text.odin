@@ -34,7 +34,7 @@ loadSimpleTextFont::proc() -> win.HANDLE{
     return handle
 }
 
-drawSimpleText::proc(renderer: ^Renderer, text: string, size: f32, x, y: f32){
+queueSimpleText::proc(renderer: ^Renderer, text: string, size: f32, x, y: f32){
     pixel_size := i32(size)
     if len(text) == 0 || pixel_size <= 0 {
         return

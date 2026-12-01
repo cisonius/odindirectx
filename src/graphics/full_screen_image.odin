@@ -1,5 +1,7 @@
 package graphics
 
+full_screen_image_texture: Texture //global fullscreen texture
+
 FullScreenImage::struct{
 	background, foreground: Rect2D,
 }
@@ -36,7 +38,7 @@ drawFullScreenImage::proc(renderer: ^Renderer, image: Texture){
 	if image.resource == nil || image.width == 0 || image.height == 0 {
 		return
 	}
-	layout := fullScreenImageLayout( f32(image.width), f32(image.height), LOGICAL_SIZE[0], LOGICAL_SIZE[1], )
+	layout := fullScreenImageLayout( f32(image.width), f32(image.height), LOGICAL_SIZE[0], LOGICAL_SIZE[1])
 	queueTexturedRect(renderer, image, layout.background)
 	queueTexturedRect(renderer, image, layout.foreground)
 }
