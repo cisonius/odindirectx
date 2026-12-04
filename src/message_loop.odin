@@ -5,7 +5,7 @@ import win "core:sys/windows"
 import "base:runtime"
 import game "game"
 
-App_State::struct{
+AppState::struct{
     hwnd: win.HWND,
     renderer: ^gx.Renderer,
     meshes:   []gx.Mesh,
@@ -20,13 +20,17 @@ RESIZE_RENDER_TIMER :: win.UINT_PTR(1)
 
 winProc::proc "stdcall" (hwnd: win.HWND, msg: win.UINT, w: win.WPARAM, l: win.LPARAM) -> win.LRESULT{
     context = runtime.default_context() // Win32 calls this with the system calling convention.
+    if msg == win.WM_KEYDOWN && u32(w) == u32(win.VK_ESCAPE){
+        win.PostMessageW(hwnd, win.WM_CLOSE, 0, 0)
+        return 0
+    }
     if gx.inputHandleWin32Message(msg, w, l){
         return 0
     }
 
     switch msg{
         case win.WM_SIZE:
-            state := (^App_State)(uintptr(win.GetWindowLongPtrW(hwnd, win.GWLP_USERDATA)))
+            state := (^AppState)(uintptr(win.GetWindowLongPtrW(hwnd, win.GWLP_USERDATA)))
             if state != nil{
                 width := u32(win.LOWORD(l))
                 height := u32(win.HIWORD(l))
@@ -38,7 +42,7 @@ winProc::proc "stdcall" (hwnd: win.HWND, msg: win.UINT, w: win.WPARAM, l: win.LP
             return 0
         case win.WM_TIMER:
             if w == win.WPARAM(RESIZE_RENDER_TIMER){
-                state := (^App_State)(uintptr(win.GetWindowLongPtrW(hwnd, win.GWLP_USERDATA)))
+                state := (^AppState)(uintptr(win.GetWindowLongPtrW(hwnd, win.GWLP_USERDATA)))
                 if state != nil {
                     gx.draw(state.renderer, state.meshes, state.buttons)
                 }
@@ -55,7 +59,7 @@ winProc::proc "stdcall" (hwnd: win.HWND, msg: win.UINT, w: win.WPARAM, l: win.LP
     }
 }
 
-runMessageLoop::proc(state: ^App_State){
+runMessageLoop::proc(state: ^AppState){
     msg: win.MSG
     running := true
 
@@ -77,9 +81,6 @@ runMessageLoop::proc(state: ^App_State){
 
         if gx.wasKeyPressed(u32(win.VK_F11)){
             toggleFullscreen(state.hwnd, state)
-        }
-        if gx.wasKeyPressed(u32(win.VK_ESCAPE)){
-            win.PostQuitMessage(0)
         }
 
         client_rect: win.RECT

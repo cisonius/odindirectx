@@ -1,6 +1,6 @@
 package main
 
-import gx "graphics"
+
 import win "core:sys/windows"
 import "core:unicode/utf16"
 
@@ -10,38 +10,11 @@ foreign dwmapi{
     DwmSetWindowAttribute :: proc "stdcall" (hwnd: win.HWND, attribute: u32, value: rawptr, value_size: u32) -> i32 ---
 }
 
-WINDOW_CLASS :: "Odin2DWindow"
+WINDOW_CLASS :: "OdinWindow"
 
-runWindow::proc(title: string, width, height: i32, title_bar_color: i32 = 0, windowed_mode: i32 = 0, icon: win.HICON = nil){
-    assert(width > 0 && height > 0, "Window width and height must be positive")
+createWindow::proc(title: string, width, height: i32, title_bar_color: i32 = 0, icon: win.HICON) -> (hwnd: win.HWND, window_width, window_height: i32){
     assert(title_bar_color == 0 || title_bar_color == 1, "Title bar color must be 0 or 1")
-    assert(windowed_mode == 0 || windowed_mode == 1, "Windowed mode must be 0 or 1")
-
-    hwnd, window_width, window_height := createWindow(title, width, height, title_bar_color, windowed_mode, icon)
-
-    renderer := gx.init(hwnd, u32(window_width), u32(window_height))
-    defer gx.destroy(&renderer)
-
-    tri_mesh, quad_mesh := createDemoMeshes(&renderer)
-    defer gx.destroyMesh(&tri_mesh)
-    defer gx.destroyMesh(&quad_mesh)
-    meshes := []gx.Mesh{tri_mesh, quad_mesh}
-    buttons := createDemoButtons()
-    state := App_State{
-        hwnd = hwnd,
-        renderer = &renderer,
-        meshes = meshes,
-        buttons = buttons[:],
-        button_input = {pressed_button = -1},
-    }
-    win.SetWindowLongPtrW(hwnd, win.GWLP_USERDATA, win.LONG_PTR(uintptr(&state)))
-    win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
-    win.UpdateWindow(hwnd)
-
-    runMessageLoop(&state)
-}
-
-createWindow::proc(title: string, width, height: i32, title_bar_color, windowed_mode: i32, icon: win.HICON) -> (hwnd: win.HWND, window_width, window_height: i32){
+    
     instance := win.HINSTANCE(win.GetModuleHandleW(nil))
     window_class := win.WNDCLASSW{
         lpfnWndProc = winProc,
@@ -56,12 +29,6 @@ createWindow::proc(title: string, width, height: i32, title_bar_color, windowed_
     style := win.WS_OVERLAPPEDWINDOW
     x, y := i32(win.CW_USEDEFAULT), i32(win.CW_USEDEFAULT)
     window_width, window_height = width, height
-    if windowed_mode == 1{
-        style = win.WS_POPUP
-        x, y = 0, 0
-        window_width = i32(win.GetSystemMetrics(0)) // SM_CXSCREEN
-        window_height = i32(win.GetSystemMetrics(1)) // SM_CYSCREEN
-    }
 
     title_wide := make([]u16, len(title)+1)
     defer delete(title_wide)
@@ -71,9 +38,7 @@ createWindow::proc(title: string, width, height: i32, title_bar_color, windowed_
     hwnd = win.CreateWindowW(win.L(WINDOW_CLASS), cstring16(raw_data(title_wide)), style, x, y, window_width, window_height, nil, nil, instance, nil)
     assert(hwnd != nil, "Failed to create window")
 
-    if windowed_mode == 0{
-        setTitleBarColor(hwnd, title_bar_color)
-    }
+    //setTitleBarColor(hwnd, title_bar_color)
 
     return hwnd, window_width, window_height
 }
@@ -93,7 +58,7 @@ setTitleBarColor::proc(hwnd: win.HWND, color: i32){
     assert(hr >= 0, "Failed to set title bar text color")
 }
 
-toggleFullscreen::proc(hwnd: win.HWND, state: ^App_State){
+toggleFullscreen::proc(hwnd: win.HWND, state: ^AppState){
     if state.fullscreen{
         win.SetWindowLongPtrW(hwnd, win.GWL_STYLE, state.windowed_style)
         win.SetWindowPos(hwnd, nil, state.windowed_rect.left, state.windowed_rect.top, state.windowed_rect.right - state.windowed_rect.left, state.windowed_rect.bottom - state.windowed_rect.top, win.SWP_NOZORDER | win.SWP_NOOWNERZORDER | win.SWP_FRAMECHANGED)

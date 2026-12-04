@@ -25,14 +25,23 @@ handleButtonInput::proc(buttons: []Button, input: ^Button_Input_State, game_stat
     hit_button := -1
     if wasMouseButtonPressed(.Left) || wasMouseButtonReleased(.Left){
         mouse_x, mouse_y := mousePosition()
-        logical_x := f32(mouse_x) * LOGICAL_SIZE[0] / f32(viewport_width)
-        logical_y := f32(mouse_y) * LOGICAL_SIZE[1] / f32(viewport_height)
+        scale_x := f32(viewport_width) / LOGICAL_SIZE[0]
+        scale_y := f32(viewport_height) / LOGICAL_SIZE[1]
+        fit_scale := min(scale_x, scale_y)
+        offset_x := (f32(viewport_width) - LOGICAL_SIZE[0] * fit_scale) * 0.5
+        offset_y := (f32(viewport_height) - LOGICAL_SIZE[1] * fit_scale) * 0.5
+        logical_x := (f32(mouse_x) - offset_x) / fit_scale
+        logical_y := (f32(mouse_y) - offset_y) / fit_scale
 
-        for i := len(buttons)-1; i >= 0; i -= 1{
-            rect := buttons[i].rect
-            if logical_x >= rect.x && logical_x < rect.x + rect.width && logical_y >= rect.y && logical_y < rect.y + rect.height{
-                hit_button = i
-                break
+        inside_logical_canvas := logical_x >= 0 && logical_x < LOGICAL_SIZE[0] && logical_y >= 0 && logical_y < LOGICAL_SIZE[1]
+
+        if inside_logical_canvas{
+            for i := len(buttons)-1; i >= 0; i -= 1{
+                rect := buttons[i].rect
+                if logical_x >= rect.x && logical_x < rect.x + rect.width && logical_y >= rect.y && logical_y < rect.y + rect.height{
+                    hit_button = i
+                    break
+                }
             }
         }
     }
