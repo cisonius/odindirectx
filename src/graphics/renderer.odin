@@ -14,6 +14,9 @@ Renderer::struct{
 	rtv_heap: ^D3D12.IDescriptorHeap,
 	back_buffers: [2]^D3D12.IResource,
 	rtv_descriptor_size: u32,
+	dsv_heap: ^D3D12.IDescriptorHeap,
+	depth_buffer: ^D3D12.IResource,
+	dsv_handle: D3D12.CPU_DESCRIPTOR_HANDLE,
 
 	command_allocator: ^D3D12.ICommandAllocator,
 	command_list: ^D3D12.IGraphicsCommandList,
@@ -23,7 +26,8 @@ Renderer::struct{
 	fence_value: u64,
 
 	root_signature: ^D3D12.IRootSignature,
-	pipeline_state: ^D3D12.IPipelineState,
+	pipeline_2d_state: ^D3D12.IPipelineState,
+	pipeline_3d_state: ^D3D12.IPipelineState,
 
 	srv_heap: ^D3D12.IDescriptorHeap,
 	null_srv_gpu_handle: D3D12.GPU_DESCRIPTOR_HANDLE,
@@ -396,7 +400,7 @@ beginFrame::proc(renderer: ^Renderer){
     assert(hr >= 0, "Failed to reset D3D12 command list")
 
 	renderer.command_list->SetGraphicsRootSignature(renderer.root_signature)
-	renderer.command_list->SetPipelineState(renderer.pipeline_state)
+	renderer.command_list->SetPipelineState(renderer.pipeline_2d_state)
 
 	descriptor_heaps := [1]^D3D12.IDescriptorHeap{renderer.srv_heap}
 	renderer.command_list->SetDescriptorHeaps(1, &descriptor_heaps[0])
@@ -412,12 +416,7 @@ beginFrame::proc(renderer: ^Renderer){
 		logical_size = LOGICAL_SIZE,
 	}
 
-	renderer.command_list->SetGraphicsRoot32BitConstants(
-		0,
-		4,
-		&viewport_constants,
-		0,
-	)
+	renderer.command_list->SetGraphicsRoot32BitConstants(0, 4, &viewport_constants, 0)
 
 	viewport := D3D12.VIEWPORT{
 		TopLeftX = 0,
@@ -456,10 +455,11 @@ beginFrame::proc(renderer: ^Renderer){
     renderer.rtv_heap->GetCPUDescriptorHandleForHeapStart(&rtv)
     rtv.ptr += D3D12.SIZE_T(u64(buffer_index) * u64(renderer.rtv_descriptor_size))
 
-    renderer.command_list->OMSetRenderTargets(1, &rtv, win.FALSE, nil)
+    renderer.command_list->OMSetRenderTargets(1, &rtv, win.FALSE, &renderer.dsv_handle)
 
     clear_color := CLEAR_COLOR
     renderer.command_list->ClearRenderTargetView(rtv, &clear_color, 0, nil)
+	renderer.command_list->ClearDepthStencilView(renderer.dsv_handle, {.DEPTH}, 1.0, 0, 0, nil)
 }
 
 endFrame::proc(renderer: ^Renderer){
@@ -523,16 +523,18 @@ destroy::proc(renderer: ^Renderer){
 	}
 	delete(renderer.simple_text_cache)
 	delete(renderer.free_srv_descriptors)
-	if full_screen_image_texture.resource != nil { full_screen_image_texture.resource->Release() }
 	if renderer.rectangle_batch.upload_buffer != nil { renderer.rectangle_batch.upload_buffer->Release() }
+	if renderer.depth_buffer != nil { renderer.depth_buffer->Release() }
 	for &buffer in renderer.back_buffers {
 		if buffer != nil { buffer->Release(); buffer = nil }
 	}
-	if renderer.pipeline_state != nil { renderer.pipeline_state->Release() }
+	if renderer.pipeline_3d_state != nil { renderer.pipeline_3d_state->Release() }
+	if renderer.pipeline_2d_state != nil { renderer.pipeline_2d_state->Release() }
 	if renderer.root_signature != nil { renderer.root_signature->Release() }
 	if renderer.command_list != nil { renderer.command_list->Release() }
 	if renderer.command_allocator != nil { renderer.command_allocator->Release() }
 	if renderer.rtv_heap != nil { renderer.rtv_heap->Release() }
+	if renderer.dsv_heap != nil { renderer.dsv_heap->Release() }
 	if renderer.srv_heap != nil { renderer.srv_heap->Release() }
 	if renderer.fence != nil { renderer.fence->Release() }
 	if renderer.fence_event != nil { win.CloseHandle(renderer.fence_event) }

@@ -44,7 +44,7 @@ winProc::proc "stdcall" (hwnd: win.HWND, msg: win.UINT, w: win.WPARAM, l: win.LP
             if w == win.WPARAM(RESIZE_RENDER_TIMER){
                 state := (^AppState)(uintptr(win.GetWindowLongPtrW(hwnd, win.GWLP_USERDATA)))
                 if state != nil {
-                    gx.draw(state.renderer, state.meshes, state.buttons)
+                    gx.draw(state.renderer, state.meshes)
                 }
             }
             return 0
@@ -90,8 +90,6 @@ runMessageLoop::proc(state: ^AppState){
             gx.handleButtonInput(state.buttons, &state.button_input, &game.global_state, client_width, client_height)
         }
 
-        //handleInput(&game)
-        //updateGame(&game, delta_time)
-        gx.draw(state.renderer, state.meshes, state.buttons)
+        gx.draw(state.renderer, state.meshes)
     }
 }

@@ -12,14 +12,14 @@ init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
 	createDevice(&renderer)
 	createSwapChain(&renderer, hwnd, width, height)
 	createBackBufferViews(&renderer)
+    createDepthBuffer(&renderer)
 	createCommandObjects(&renderer)
 	createRootSignature(&renderer)
-	createPipelineState(&renderer)
+    create2DPipelineState(&renderer)
+    create3DPipelineState(&renderer)
 	createNullSRV(&renderer)
 	createFence(&renderer)
 	renderer.simple_text_font_handle = loadSimpleTextFont()
-
-    full_screen_image_texture = loadPng(&renderer, "BALTIMORE_PNG")
 
 	return renderer
 }
@@ -96,6 +96,66 @@ recreateBackBufferViews::proc(renderer: ^Renderer){
     }
 }
 
+createDepthBuffer::proc(renderer: ^Renderer) {
+    if renderer.dsv_heap == nil{
+        heap_desc := D3D12.DESCRIPTOR_HEAP_DESC{
+            Type = .DSV,
+            NumDescriptors = 1,
+            Flags = {},
+            NodeMask = 0,
+        }
+
+        hr := renderer.device->CreateDescriptorHeap(
+            &heap_desc,
+            D3D12.IDescriptorHeap_UUID,
+            transmute(^rawptr)(&renderer.dsv_heap),
+        )
+        assert(hr >= 0, "Failed to create depth-stencil descriptor heap")
+
+        renderer.dsv_heap->GetCPUDescriptorHandleForHeapStart(&renderer.dsv_handle)
+    }
+
+    if renderer.depth_buffer != nil{
+        renderer.depth_buffer->Release()
+        renderer.depth_buffer = nil
+    }
+
+    heap_properties := D3D12.HEAP_PROPERTIES{
+        Type = .DEFAULT,
+        CreationNodeMask = 1,
+        VisibleNodeMask = 1,
+    }
+
+    resource_desc := D3D12.RESOURCE_DESC{
+        Dimension = .TEXTURE2D,
+        Width = u64(renderer.viewport_width),
+        Height = renderer.viewport_height,
+        DepthOrArraySize = 1,
+        MipLevels = 1,
+        Format = .D32_FLOAT,
+        SampleDesc = {Count = 1, Quality = 0},
+        Layout = .UNKNOWN,
+        Flags = {.ALLOW_DEPTH_STENCIL},
+    }
+
+    clear_value := D3D12.CLEAR_VALUE{
+        Format = .D32_FLOAT,
+        DepthStencil = {Depth = 1.0, Stencil = 0},
+    }
+
+    hr := renderer.device->CreateCommittedResource(&heap_properties, {}, &resource_desc, {.DEPTH_WRITE}, &clear_value, D3D12.IResource_UUID, transmute(^rawptr)(&renderer.depth_buffer))
+    assert(hr >= 0, "Failed to create depth buffer")
+
+    dsv_desc := D3D12.DEPTH_STENCIL_VIEW_DESC{
+        Format = .D32_FLOAT,
+        ViewDimension = .TEXTURE2D,
+        Flags = {},
+        Texture2D = {MipSlice = 0},
+    }
+
+    renderer.device->CreateDepthStencilView(renderer.depth_buffer, &dsv_desc, renderer.dsv_handle)
+}
+
 createCommandObjects::proc(renderer: ^Renderer){
     hr := renderer.device->CreateCommandAllocator(.DIRECT, D3D12.ICommandAllocator_UUID, transmute(^rawptr)(&renderer.command_allocator))
     assert(hr >= 0, "Failed to create D3D12 command allocator")
@@ -122,7 +182,7 @@ createRootSignature::proc(renderer: ^Renderer){
 			Constants = {
 				ShaderRegister = 0, // b0
 				RegisterSpace = 0,
-				Num32BitValues = 4,
+				Num32BitValues = 16,
 			},
 			ShaderVisibility = .VERTEX,
 		},
@@ -180,13 +240,8 @@ createRootSignature::proc(renderer: ^Renderer){
     assert(hr >= 0, "Failed to create DX12 root signature")
 }
 
-createPipelineState::proc(renderer: ^Renderer){
-	vertex_blob := compileShader(VERTEX_SHADER_SOURCE, "vertex.hlsl", "main", "vs_5_0")
-	defer vertex_blob->Release()
-	pixel_blob := compileShader(PIXEL_SHADER_SOURCE, "pixel.hlsl", "main", "ps_5_0")
-	defer pixel_blob->Release()
-
-	input_elements := [4]D3D12.INPUT_ELEMENT_DESC{
+vertexInputElements2D::proc() -> [4]D3D12.INPUT_ELEMENT_DESC {
+	return [4]D3D12.INPUT_ELEMENT_DESC{
 		{
 			SemanticName = "POSITION", Format = .R32G32B32_FLOAT,
 			InputSlot = 0, AlignedByteOffset = 0,
@@ -208,6 +263,15 @@ createPipelineState::proc(renderer: ^Renderer){
 			InputSlotClass = .PER_VERTEX_DATA, InstanceDataStepRate = 0,
 		},
 	}
+}
+
+create2DPipelineState::proc(renderer: ^Renderer){
+	vertex_blob := compileShader(VERTEX_SHADER_SOURCE, "vertex.hlsl", "main", "vs_5_0")
+	defer vertex_blob->Release()
+	pixel_blob := compileShader(PIXEL_SHADER_SOURCE, "pixel.hlsl", "main", "ps_5_0")
+	defer pixel_blob->Release()
+
+	input_elements := vertexInputElements2D()
 
 	blend := D3D12.BLEND_DESC{
 		AlphaToCoverageEnable = win.FALSE,
@@ -271,12 +335,91 @@ createPipelineState::proc(renderer: ^Renderer){
 	}
 	desc.RTVFormats[0] = .R8G8B8A8_UNORM
 
-	hr := renderer.device->CreateGraphicsPipelineState(
-		&desc,
-		D3D12.IPipelineState_UUID,
-		transmute(^rawptr)(&renderer.pipeline_state),
-	)
+	hr := renderer.device->CreateGraphicsPipelineState(&desc, D3D12.IPipelineState_UUID, transmute(^rawptr)(&renderer.pipeline_2d_state))
 	assert(hr >= 0, "Failed to create DX12 graphics pipeline state")
+}
+
+create3DPipelineState::proc(renderer: ^Renderer){
+    vertex_blob := compileShader(MESH_3D_VERTEX_SHADER_SOURCE, "mesh_3d_vertex.hlsl", "main", "vs_5_0",)
+    defer vertex_blob->Release()
+    pixel_blob := compileShader(MESH_3D_PIXEL_SHADER_SOURCE, "mesh_3d_pixel.hlsl", "main", "ps_5_0",)
+    defer pixel_blob->Release()
+
+    input_elements := [2]D3D12.INPUT_ELEMENT_DESC{
+        {
+            SemanticName = "POSITION",
+            Format = .R32G32B32_FLOAT,
+            InputSlot = 0,
+            AlignedByteOffset = 0,
+            InputSlotClass = .PER_VERTEX_DATA,
+            InstanceDataStepRate = 0,
+        },
+        {
+            SemanticName = "COLOR",
+            Format = .R32G32B32A32_FLOAT,
+            InputSlot = 0,
+            AlignedByteOffset = 12,
+            InputSlotClass = .PER_VERTEX_DATA,
+            InstanceDataStepRate = 0,
+        },
+    }
+
+    desc := D3D12.GRAPHICS_PIPELINE_STATE_DESC{
+        pRootSignature = renderer.root_signature,
+        VS = {
+            pShaderBytecode = vertex_blob->GetBufferPointer(),
+            BytecodeLength = vertex_blob->GetBufferSize(),
+        },
+        PS = {
+            pShaderBytecode = pixel_blob->GetBufferPointer(),
+            BytecodeLength = pixel_blob->GetBufferSize(),
+        },
+        BlendState = {
+            AlphaToCoverageEnable = win.FALSE,
+            IndependentBlendEnable = win.FALSE,
+            RenderTarget = [8]D3D12.RENDER_TARGET_BLEND_DESC{
+                {RenderTargetWriteMask = 0x0F},
+                {}, {}, {}, {}, {}, {}, {},
+            },
+        },
+        SampleMask = 0xFFFFFFFF,
+        RasterizerState = {
+            FillMode = .SOLID,
+            CullMode = .NONE,
+            FrontCounterClockwise = win.FALSE,
+            DepthBias = 0,
+            DepthBiasClamp = 0,
+            SlopeScaledDepthBias = 0,
+            DepthClipEnable = win.TRUE,
+            MultisampleEnable = win.FALSE,
+            AntialiasedLineEnable = win.FALSE,
+            ForcedSampleCount = 0,
+            ConservativeRaster = .OFF,
+        },
+        DepthStencilState = {
+            DepthEnable = win.TRUE,
+            DepthWriteMask = .ALL,
+            DepthFunc = .LESS,
+            StencilEnable = win.FALSE,
+        },
+        InputLayout = {
+            pInputElementDescs = &input_elements[0],
+            NumElements = u32(len(input_elements)),
+        },
+        IBStripCutValue = .DISABLED,
+        PrimitiveTopologyType = .TRIANGLE,
+        NumRenderTargets = 1,
+        SampleDesc = {Count = 1, Quality = 0},
+    }
+
+    desc.RTVFormats[0] = .R8G8B8A8_UNORM
+
+    hr := renderer.device->CreateGraphicsPipelineState(
+        &desc,
+        D3D12.IPipelineState_UUID,
+        transmute(^rawptr)(&renderer.pipeline_3d_state),
+    )
+    assert(hr >= 0, "Failed to create 3D graphics pipeline state")
 }
 
 createNullSRV::proc(renderer: ^Renderer){

@@ -7,9 +7,7 @@ import gx "graphics"
 TITLE :: "Odin DirectX Engine"
 WIDTH :: 1920
 HEIGHT :: 1080
-BLACK :: 1
-WHITE :: 0
-WINDOWS_TITLEBAR :: 32
+DARK_TITLE_BAR :: 1
 
 GREEN :: "\x1b[32m"
 RESET :: "\x1b[0m"
@@ -27,7 +25,7 @@ main::proc(){
     icon := win.HICON(win.LoadImageW(instance, win.L("APP_ICON"), win.IMAGE_ICON, 64, 64, 0))
     assert(icon != nil, "Failed to load embedded window icon")
 
-    hwnd, window_width, window_height := createWindow(TITLE, WIDTH, HEIGHT, BLACK, icon)
+    hwnd, window_width, window_height := createWindow(TITLE, WIDTH, HEIGHT, DARK_TITLE_BAR, icon)
 
     renderer := gx.init(hwnd, u32(window_width), u32(window_height))
     defer gx.destroy(&renderer)
@@ -36,6 +34,10 @@ main::proc(){
         hwnd = hwnd,
         renderer = &renderer,
     }
+
+    cube := createDemoCube(&renderer)
+    state.meshes = []gx.Mesh{cube}
+    defer gx.destroyMesh(&state.meshes[0])
 
     win.SetWindowLongPtrW(hwnd, win.GWLP_USERDATA, win.LONG_PTR(uintptr(&state)))
     win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
