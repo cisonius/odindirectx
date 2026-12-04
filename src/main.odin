@@ -1,6 +1,5 @@
 package main
 
-import "core:fmt"
 import win "core:sys/windows"
 import gx "graphics"
 import linalg "core:math/linalg"
@@ -26,15 +25,14 @@ main::proc(){
         renderer = &renderer,
     }
 
-    acheron_meshes, ok := gx.loadGLBMeshes(&renderer, "resources/models/1.glb")
-    assert(ok, "Failed to load acheron.glb")
+    acheron_meshes := gx.loadGLBMeshes(&renderer, "resources/models/acheron.glb")
 
     state.meshes = acheron_meshes[:]
-    for &instance in state.meshes {
+    for &instance in state.meshes{
         instance.transform = linalg.matrix4_translate(linalg.Vector3f32{0, -1, 0})
     }
 
-    defer {
+    defer{
         for &instance in state.meshes {
             gx.destroyMesh(&instance.mesh)
             gx.releaseTexture(&renderer, &instance.texture)
