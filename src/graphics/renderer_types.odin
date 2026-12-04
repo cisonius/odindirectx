@@ -32,6 +32,7 @@ Mesh::struct{
 MeshInstance::struct{
 	mesh: Mesh,
 	transform: linalg.Matrix4f32,
+	texture: Texture,
 }
 
 Texture::struct{

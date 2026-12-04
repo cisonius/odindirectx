@@ -345,7 +345,7 @@ create3DPipelineState::proc(renderer: ^Renderer){
     pixel_blob := compileShader(MESH_3D_PIXEL_SHADER_SOURCE, "mesh_3d_pixel.hlsl", "main", "ps_5_0",)
     defer pixel_blob->Release()
 
-    input_elements := [2]D3D12.INPUT_ELEMENT_DESC{
+    input_elements := [4]D3D12.INPUT_ELEMENT_DESC{
         {
             SemanticName = "POSITION",
             Format = .R32G32B32_FLOAT,
@@ -359,6 +359,22 @@ create3DPipelineState::proc(renderer: ^Renderer){
             Format = .R32G32B32A32_FLOAT,
             InputSlot = 0,
             AlignedByteOffset = 12,
+            InputSlotClass = .PER_VERTEX_DATA,
+            InstanceDataStepRate = 0,
+        },
+        {
+            SemanticName = "TEXCOORD",
+            Format = .R32G32_FLOAT,
+            InputSlot = 0,
+            AlignedByteOffset = 28,
+            InputSlotClass = .PER_VERTEX_DATA,
+            InstanceDataStepRate = 0,
+        },
+        {
+            SemanticName = "TEXTURED",
+            Format = .R32_FLOAT,
+            InputSlot = 0,
+            AlignedByteOffset = 36,
             InputSlotClass = .PER_VERTEX_DATA,
             InstanceDataStepRate = 0,
         },

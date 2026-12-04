@@ -10,17 +10,7 @@ WIDTH :: 1920
 HEIGHT :: 1080
 DARK_TITLE_BAR :: 1
 
-GREEN :: "\x1b[32m"
-RESET :: "\x1b[0m"
-
-console_attached: bool
-
 main::proc(){
-    console_attached = win.AttachConsole(0xFFFFFFFF) != win.FALSE
-    if console_attached {
-        fmt.println(GREEN + "DirectX starting..." + RESET)
-    }
-
     instance := win.HINSTANCE(win.GetModuleHandleW(nil))
 
     icon := win.HICON(win.LoadImageW(instance, win.L("APP_ICON"), win.IMAGE_ICON, 64, 64, 0))
@@ -36,13 +26,18 @@ main::proc(){
         renderer = &renderer,
     }
 
-    cube := createDemoCube(&renderer)
-    cube_transform := linalg.matrix4_rotate(-0.45, linalg.Vector3f32{1, 0, 0})
-    state.meshes = []gx.MeshInstance{{
-        mesh = cube,
-        transform = cube_transform
-    }}
-    defer gx.destroyMesh(&state.meshes[0].mesh)
+    acheron_meshes, ok := gx.loadGLBMeshes(&renderer, "resources/models/acheron.glb")
+    assert(ok, "Failed to load acheron.glb")
+
+    state.meshes = acheron_meshes[:]
+
+    defer {
+        for &instance in state.meshes {
+            gx.destroyMesh(&instance.mesh)
+            gx.releaseTexture(&renderer, &instance.texture)
+        }
+        delete(acheron_meshes)
+    }
 
     win.SetWindowLongPtrW(hwnd, win.GWLP_USERDATA, win.LONG_PTR(uintptr(&state)))
     win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)

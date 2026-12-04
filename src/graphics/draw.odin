@@ -21,6 +21,12 @@ draw::proc(renderer: ^Renderer, meshes: []MeshInstance){
 	for &instance in meshes {
 		model_view_projection := view_projection * instance.transform
 		renderer.command_list->SetGraphicsRoot32BitConstants(0, 16, &model_view_projection[0, 0], 0)
+		texture_handle := renderer.null_srv_gpu_handle
+		if instance.texture.resource != nil {
+			texture_handle = instance.texture.srv_gpu_handle
+		}
+
+		renderer.command_list->SetGraphicsRootDescriptorTable(1, texture_handle)
 		drawMesh(renderer, instance.mesh)
 	}
 

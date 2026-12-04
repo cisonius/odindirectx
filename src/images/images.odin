@@ -60,3 +60,28 @@ destroy_image_data::proc(img: ^Image_Data){
     delete(img.pixels)
     img^ = {}
 }
+
+load_image_png_bytes::proc(encoded: []u8) -> (img: Image_Data, ok: bool){
+    if len(encoded) < 24 {
+        return {}, false
+    }
+
+    width := int(read_u32_be(encoded[16:20]))
+    height := int(read_u32_be(encoded[20:24]))
+
+    decoded, err := png.load_from_bytes(encoded, {.alpha_add_if_missing})
+    if err != nil || decoded == nil {
+        return {}, false
+    }
+    defer image.destroy(decoded)
+
+    rgba_pixels, converted := image.to_rgba(decoded)
+    if !converted {
+        return {}, false
+    }
+
+    pixels := make([][4]u8, len(rgba_pixels))
+    copy(pixels, rgba_pixels)
+
+    return Image_Data{width, height, pixels}, true
+}
