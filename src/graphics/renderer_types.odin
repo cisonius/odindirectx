@@ -2,7 +2,7 @@ package graphics
 
 import D3D12 "vendor:directx/d3d12"
 
-CLEAR_COLOR :: [4]f32{0.05, 0.08, 0.12, 1.0}
+CLEAR_COLOR :: [4]f32{0.0, 0.0, 0.0, 1.0}
 LOGICAL_SIZE :: [2]f32{1920, 1080}
 MAX_CACHED_SIMPLE_TEXTS :: 256
 

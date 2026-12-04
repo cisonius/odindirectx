@@ -32,18 +32,11 @@ main::proc(){
     renderer := gx.init(hwnd, u32(window_width), u32(window_height))
     defer gx.destroy(&renderer)
 
-    tri_mesh, quad_mesh := createDemoMeshes(&renderer)
-    defer gx.destroyMesh(&tri_mesh)
-    defer gx.destroyMesh(&quad_mesh)
-    meshes := []gx.Mesh{tri_mesh, quad_mesh}
-    buttons := createDemoButtons()
     state := AppState{
         hwnd = hwnd,
         renderer = &renderer,
-        meshes = meshes,
-        buttons = buttons[:],
-        button_input = {pressed_button = -1},
     }
+
     win.SetWindowLongPtrW(hwnd, win.GWLP_USERDATA, win.LONG_PTR(uintptr(&state)))
     win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
     win.UpdateWindow(hwnd)

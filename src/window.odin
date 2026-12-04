@@ -38,7 +38,7 @@ createWindow::proc(title: string, width, height: i32, title_bar_color: i32 = 0, 
     hwnd = win.CreateWindowW(win.L(WINDOW_CLASS), cstring16(raw_data(title_wide)), style, x, y, window_width, window_height, nil, nil, instance, nil)
     assert(hwnd != nil, "Failed to create window")
 
-    //setTitleBarColor(hwnd, title_bar_color)
+    setTitleBarColor(hwnd, title_bar_color)
 
     return hwnd, window_width, window_height
 }
