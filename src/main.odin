@@ -26,10 +26,13 @@ main::proc(){
         renderer = &renderer,
     }
 
-    acheron_meshes, ok := gx.loadGLBMeshes(&renderer, "resources/models/acheron.glb")
+    acheron_meshes, ok := gx.loadGLBMeshes(&renderer, "resources/models/1.glb")
     assert(ok, "Failed to load acheron.glb")
 
     state.meshes = acheron_meshes[:]
+    for &instance in state.meshes {
+        instance.transform = linalg.matrix4_translate(linalg.Vector3f32{0, -1, 0})
+    }
 
     defer {
         for &instance in state.meshes {

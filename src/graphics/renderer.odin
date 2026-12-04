@@ -42,6 +42,7 @@ Renderer::struct{
 	simple_text_font_handle: win.HANDLE,
 	simple_text_cache: [dynamic]SimpleTextCacheEntry,
 	frame_index: u64,
+	camera_distance: f32,
 
 	viewport_width, viewport_height: u32,
 }

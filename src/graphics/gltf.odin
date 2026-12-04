@@ -1,6 +1,7 @@
 package graphics
 
 import linalg "core:math/linalg"
+import strings "core:strings"
 import cgltf "vendor:cgltf"
 import imgs "../images"
 
@@ -21,6 +22,12 @@ loadGLBMeshes::proc(renderer: ^Renderer, path: cstring) -> (instances: [dynamic]
     for gltf_mesh in gltf.meshes {
         for &primitive in gltf_mesh.primitives {
             if primitive.type != .triangles {
+                continue
+            }
+
+            // MMD Tools exports physics collision shapes as ordinary meshes
+            // with these materials. They are not part of the visible model.
+            if isMMDPhysicsMaterial(primitive.material) {
                 continue
             }
 
@@ -111,6 +118,14 @@ loadGLBMeshes::proc(renderer: ^Renderer, path: cstring) -> (instances: [dynamic]
     }
 
     return instances, len(instances) > 0
+}
+
+isMMDPhysicsMaterial :: proc(material: ^cgltf.material) -> bool {
+    if material == nil || material.name == nil {
+        return false
+    }
+
+    return strings.has_prefix(string(material.name), "mmd_tools_rigid_")
 }
 
 loadGLTFBaseColorTexture :: proc(renderer: ^Renderer, material: ^cgltf.material) -> (texture: Texture, color_factor: [4]f32, ok: bool){

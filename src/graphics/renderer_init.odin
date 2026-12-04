@@ -8,6 +8,7 @@ init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
 	renderer: Renderer
     renderer.viewport_width = width
 	renderer.viewport_height = height
+	renderer.camera_distance = 14.5
 
 	createDevice(&renderer)
 	createSwapChain(&renderer, hwnd, width, height)
