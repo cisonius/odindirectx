@@ -1,6 +1,17 @@
 package graphics
 
 import D3D12 "vendor:directx/d3d12"
+import linalg "core:math/linalg"
+
+rotateMesh::proc(instance: ^MeshInstance, degrees_y: f32) {
+	angle_radians := degrees_y * f32(linalg.PI / 180.0)
+	rotation := linalg.matrix4_rotate(
+		angle_radians,
+		linalg.Vector3f32{0, 1, 0},
+	)
+
+	instance.transform = instance.transform * rotation
+}
 
 createMesh::proc(renderer: ^Renderer, vertices: []Vertex, indices: []u32 = nil, topology: D3D12.PRIMITIVE_TOPOLOGY = .TRIANGLELIST) -> (mesh: Mesh, ok: bool){
 	if len(vertices) == 0{

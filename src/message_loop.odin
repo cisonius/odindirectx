@@ -8,7 +8,7 @@ import game "game"
 AppState::struct{
     hwnd: win.HWND,
     renderer: ^gx.Renderer,
-    meshes:   []gx.Mesh,
+    meshes:   []gx.MeshInstance,
     buttons:  []gx.Button,
     button_input: gx.Button_Input_State,
     fullscreen: bool,

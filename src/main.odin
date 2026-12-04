@@ -3,6 +3,7 @@ package main
 import "core:fmt"
 import win "core:sys/windows"
 import gx "graphics"
+import linalg "core:math/linalg"
 
 TITLE :: "Odin DirectX Engine"
 WIDTH :: 1920
@@ -36,8 +37,12 @@ main::proc(){
     }
 
     cube := createDemoCube(&renderer)
-    state.meshes = []gx.Mesh{cube}
-    defer gx.destroyMesh(&state.meshes[0])
+    cube_transform := linalg.matrix4_rotate(-0.45, linalg.Vector3f32{1, 0, 0})
+    state.meshes = []gx.MeshInstance{{
+        mesh = cube,
+        transform = cube_transform
+    }}
+    defer gx.destroyMesh(&state.meshes[0].mesh)
 
     win.SetWindowLongPtrW(hwnd, win.GWLP_USERDATA, win.LONG_PTR(uintptr(&state)))
     win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)

@@ -1,6 +1,7 @@
 package graphics
 
 import D3D12 "vendor:directx/d3d12"
+import linalg "core:math/linalg"
 
 CLEAR_COLOR :: [4]f32{0.0, 0.0, 0.0, 1.0}
 LOGICAL_SIZE :: [2]f32{1920, 1080}
@@ -26,6 +27,11 @@ Mesh::struct{
 	vertex_count:  u32,
 	index_count:   u32,
 	topology:      D3D12.PRIMITIVE_TOPOLOGY,
+}
+
+MeshInstance::struct{
+	mesh: Mesh,
+	transform: linalg.Matrix4f32,
 }
 
 Texture::struct{

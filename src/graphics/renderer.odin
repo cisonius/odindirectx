@@ -511,6 +511,7 @@ resize::proc(renderer: ^Renderer, width, height: u32){
     renderer.viewport_width = width
     renderer.viewport_height = height
     recreateBackBufferViews(renderer)
+    createDepthBuffer(renderer)
 }
 
 destroy::proc(renderer: ^Renderer){
