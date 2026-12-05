@@ -1,8 +1,23 @@
 package graphics
 
 import linalg "core:math/linalg"
+import "core:fmt"
+import "core:time"
+
+FRAME_TIMING_SAMPLE_NS :: 1_000_000_000
+
+FrameTimingTracker::struct{
+	sample_start: time.Tick,
+	frame_count: i64,
+	total_frame_time_ns: i64,
+	total_present_time_ns: i64,
+	initialized: bool,
+}
+
+frame_timing_tracker: FrameTimingTracker
 
 draw::proc(renderer: ^Renderer, meshes: []MeshInstance){
+	frame_start := time.tick_now()
 	renderer.frame_index += 1
 
 	for &instance in meshes {

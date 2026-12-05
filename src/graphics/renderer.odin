@@ -5,6 +5,11 @@ import DXGI "vendor:directx/dxgi"
 import D3D12 "vendor:directx/d3d12"
 import imgs "../images"
 
+FrameContext::struct{
+	command_allocator: ^D3D12.ICommandAllocator,
+	fence_value: u64
+}
+
 Renderer::struct{
 	device: ^D3D12.IDevice,
 	command_queue: ^D3D12.ICommandQueue,
@@ -12,13 +17,14 @@ Renderer::struct{
 	swapchain3: ^DXGI.ISwapChain3,
 
 	rtv_heap: ^D3D12.IDescriptorHeap,
-	back_buffers: [2]^D3D12.IResource,
+	back_buffers: [BACK_BUFFER_COUNT]^D3D12.IResource,
 	rtv_descriptor_size: u32,
 	dsv_heap: ^D3D12.IDescriptorHeap,
 	depth_buffer: ^D3D12.IResource,
 	dsv_handle: D3D12.CPU_DESCRIPTOR_HANDLE,
 
-	command_allocator: ^D3D12.ICommandAllocator,
+	frame_contexts: [BACK_BUFFER_COUNT]FrameContext,
+	current_frame: u32,
 	command_list: ^D3D12.IGraphicsCommandList,
 
 	fence: ^D3D12.IFence,
@@ -308,9 +314,10 @@ createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height:
 
     wait_for_gpu(renderer)
 
-    hr = renderer.command_allocator->Reset()
+    allocator := renderer.frame_contexts[renderer.current_frame].command_allocator
+    hr = allocator->Reset()
     assert(hr >= 0, "Failed to reset DX12 command allocator for texture upload")
-    hr = renderer.command_list->Reset(renderer.command_allocator, nil)
+    hr = renderer.command_list->Reset(allocator, nil)
     assert(hr >= 0, "Failed to reset DX12 command list for texture upload")
 
     destination := D3D12.TEXTURE_COPY_LOCATION{
@@ -391,13 +398,27 @@ wait_for_gpu::proc(renderer: ^Renderer){ //todo eventually maybe: no more waitin
     }
 }
 
-beginFrame::proc(renderer: ^Renderer){
-    wait_for_gpu(renderer)
+beginFrame :: proc(renderer: ^Renderer) {
+    renderer.current_frame = renderer.swapchain3->GetCurrentBackBufferIndex()
+    frame := &renderer.frame_contexts[renderer.current_frame]
 
-    hr := renderer.command_allocator->Reset()
+    // Wait only if the GPU is still using this frame context.
+    if frame.fence_value != 0 &&
+       renderer.fence->GetCompletedValue() < frame.fence_value {
+        hr := renderer.fence->SetEventOnCompletion(
+            frame.fence_value,
+            renderer.fence_event,
+        )
+        assert(hr >= 0, "Failed to set D3D12 fence event")
+
+        result := win.WaitForSingleObject(renderer.fence_event, win.INFINITE)
+        assert(result == win.WAIT_OBJECT_0, "Failed while waiting for D3D12 fence")
+    }
+
+    hr := frame.command_allocator->Reset()
     assert(hr >= 0, "Failed to reset D3D12 command allocator")
 
-    hr = renderer.command_list->Reset(renderer.command_allocator, nil)
+    hr = renderer.command_list->Reset(frame.command_allocator, nil)
     assert(hr >= 0, "Failed to reset D3D12 command list")
 
 	renderer.command_list->SetGraphicsRootSignature(renderer.root_signature)
@@ -488,9 +509,16 @@ endFrame::proc(renderer: ^Renderer){
     }
     renderer.command_queue->ExecuteCommandLists(1, &command_lists[0])
 
-    hr = renderer.swapchain->Present(1, {})
+	renderer.fence_value += 1
+    hr = renderer.command_queue->Signal(renderer.fence, renderer.fence_value)
+    assert(hr >= 0, "Failed to signal D3D12 fence")
+
+    renderer.frame_contexts[renderer.current_frame].fence_value = renderer.fence_value
+
+    hr = renderer.swapchain->Present(PRESENT_ON_VSYNC, {})
     assert(hr >= 0, "Failed to present D3D12 frame")
 }
+PRESENT_ON_VSYNC :: 1
 
 resize::proc(renderer: ^Renderer, width, height: u32){
     if width == 0 || height == 0{
@@ -506,7 +534,7 @@ resize::proc(renderer: ^Renderer, width, height: u32){
         }
     }
 
-    hr := renderer.swapchain->ResizeBuffers(2, width, height, .R8G8B8A8_UNORM, {})
+    hr := renderer.swapchain->ResizeBuffers(BACK_BUFFER_COUNT, width, height, .R8G8B8A8_UNORM, {})
     assert(hr >= 0, "Failed to resize DX12 swap chain")
 
     renderer.viewport_width = width
@@ -534,7 +562,9 @@ destroy::proc(renderer: ^Renderer){
 	if renderer.pipeline_2d_state != nil { renderer.pipeline_2d_state->Release() }
 	if renderer.root_signature != nil { renderer.root_signature->Release() }
 	if renderer.command_list != nil { renderer.command_list->Release() }
-	if renderer.command_allocator != nil { renderer.command_allocator->Release() }
+	for &frame in renderer.frame_contexts {
+		if frame.command_allocator != nil { frame.command_allocator->Release() }
+	}
 	if renderer.rtv_heap != nil { renderer.rtv_heap->Release() }
 	if renderer.dsv_heap != nil { renderer.dsv_heap->Release() }
 	if renderer.srv_heap != nil { renderer.srv_heap->Release() }

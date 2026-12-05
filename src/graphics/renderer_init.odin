@@ -248,10 +248,16 @@ createDepthBuffer::proc(renderer: ^Renderer){
 }
 
 createCommandObjects::proc(renderer: ^Renderer){
-	hr := renderer.device->CreateCommandAllocator(.DIRECT, D3D12.ICommandAllocator_UUID, transmute(^rawptr)(&renderer.command_allocator))
-	assert(hr >= 0, "Failed to create D3D12 command allocator")
+	for i in 0..<BACK_BUFFER_COUNT {
+		hr := renderer.device->CreateCommandAllocator(
+			.DIRECT,
+			D3D12.ICommandAllocator_UUID,
+			transmute(^rawptr)(&renderer.frame_contexts[i].command_allocator),
+		)
+		assert(hr >= 0, "Failed to create D3D12 command allocator")
+	}
 
-	hr = renderer.device->CreateCommandList(0, .DIRECT, renderer.command_allocator, nil, D3D12.IGraphicsCommandList_UUID, transmute(^rawptr)(&renderer.command_list))
+	hr := renderer.device->CreateCommandList(0, .DIRECT, renderer.frame_contexts[0].command_allocator, nil, D3D12.IGraphicsCommandList_UUID, transmute(^rawptr)(&renderer.command_list))
 	assert(hr >= 0, "Failed to create D3D12 graphics command list")
 
 	hr = renderer.command_list->Close()
