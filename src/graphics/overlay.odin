@@ -25,18 +25,20 @@ queueOverlay::proc(renderer: ^Renderer){
 		-renderer.camera_offset[0],
 		-renderer.camera_offset[1],
 		-renderer.camera_distance,
-	)
+)
 	defer delete(camera_position)
 	queueSimpleText(renderer, camera_position, 24, 20, 88)
+
+	queueGLTFImportAudit(renderer)
 }
 
 drawFpsTracker::proc(renderer: ^Renderer){
 	now := time.tick_now()
 	fps_tracker.frame_count += 1
-	if !fps_tracker.initialized {
+	if !fps_tracker.initialized{
 		fps_tracker.last_sample = now
 		fps_tracker.initialized = true
-	} else {
+	} else{
 		elapsed_ns := time.duration_nanoseconds(time.tick_diff(fps_tracker.last_sample, now))
 		if elapsed_ns >= FPS_UPDATE_INTERVAL_NS{
 			fps_tracker.fps = i32(f64(fps_tracker.frame_count) * 1_000_000_000 / f64(elapsed_ns))

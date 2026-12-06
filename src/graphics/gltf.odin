@@ -5,7 +5,7 @@ import strings "core:strings"
 import cgltf "vendor:cgltf"
 import imgs "../images"
 
-loadGLBMeshes :: proc(renderer: ^Renderer, path: cstring) -> [dynamic]MeshInstance{
+loadGLBMeshes::proc(renderer: ^Renderer, path: cstring) -> [dynamic]MeshInstance{
     gltf := parseAndLoadGLTF(path)
     defer cgltf.free(gltf)
 
@@ -30,7 +30,7 @@ loadGLBMeshes :: proc(renderer: ^Renderer, path: cstring) -> [dynamic]MeshInstan
     return instances
 }
 
-parseAndLoadGLTF :: proc(path: cstring) -> ^cgltf.data{
+parseAndLoadGLTF::proc(path: cstring) -> ^cgltf.data{
     options: cgltf.options
 
     data, result := cgltf.parse_file(options, path)
@@ -47,52 +47,64 @@ parseAndLoadGLTF :: proc(path: cstring) -> ^cgltf.data{
     return data
 }
 
-buildMeshInstance :: proc(renderer: ^Renderer, primitive: ^cgltf.primitive) -> MeshInstance{
+buildMeshInstance::proc(renderer: ^Renderer, primitive: ^cgltf.primitive) -> MeshInstance{
     positions := cgltf.find_accessor(primitive, .position, 0)
-    if positions == nil {
+    if positions == nil{
         panic("GLTF primitive missing POSITION accessor")
     }
 
     texcoords := cgltf.find_accessor(primitive, .texcoord, 0)
+    normals := cgltf.find_accessor(primitive, .normal, 0)
 
     texture, color_factor := loadGLTFBaseColorTexture(renderer, primitive.material)
 
     textured := f32(0)
-    if texture.resource != nil {
+    if texture.resource != nil{
         textured = 1
     }
 
-    vertices := loadPrimitiveVertices(positions, texcoords, color_factor, textured)
+    vertices := loadPrimitiveVertices(positions, texcoords, normals, color_factor, textured)
     defer delete(vertices)
 
     indices := loadPrimitiveIndices(primitive, positions.count)
     defer delete(indices)
 
     primitive_mesh, mesh_ok := createMesh(renderer, vertices[:], indices[:])
-    if !mesh_ok {
+    if !mesh_ok{
         panic("Failed to create GPU mesh from GLTF primitive")
     }
+
+    shade_class := classifyGLTFMaterial(primitive.material)
+    auditGLTFPrimitive(renderer, primitive.material, texcoords != nil, normals != nil, texture.resource != nil, positions.count, shade_class)
 
     return MeshInstance{
         mesh = primitive_mesh,
         transform = linalg.MATRIX4F32_IDENTITY,
         texture = texture,
+        shade_class = shade_class,
     }
 }
 
-loadPrimitiveVertices::proc(positions: ^cgltf.accessor, texcoords: ^cgltf.accessor, color_factor: [4]f32, textured: f32) -> [dynamic]Vertex{
+loadPrimitiveVertices::proc(positions, texcoords, normals: ^cgltf.accessor, color_factor: [4]f32, textured: f32) -> [dynamic]Vertex{
     vertices := make([dynamic]Vertex, 0, int(positions.count))
 
-    for i := uint(0); i < positions.count; i += 1 {
+    for i := uint(0); i < positions.count; i += 1{
         position: [3]f32
         if !cgltf.accessor_read_float(positions, i, &position[0], 3){
             panic("Failed to read POSITION float accessor")
         }
 
         texcoord: [2]f32
-        if texcoords != nil {
+        if texcoords != nil{
             if !cgltf.accessor_read_float(texcoords, i, &texcoord[0], 2){
                 panic("Failed to read TEXCOORD_0 float accessor")
+            }
+        }
+
+        normal := [3]f32{0, 0, -1}
+        if normals != nil{
+            if !cgltf.accessor_read_float(normals, i, &normal[0], 3){
+                panic("Failed to read NORMAL float accessor")
             }
         }
 
@@ -101,6 +113,7 @@ loadPrimitiveVertices::proc(positions: ^cgltf.accessor, texcoords: ^cgltf.access
             color = color_factor,
             texcoord = texcoord,
             textured = textured,
+            normal = normal,
         })
     }
 
@@ -108,9 +121,9 @@ loadPrimitiveVertices::proc(positions: ^cgltf.accessor, texcoords: ^cgltf.access
 }
 
 loadPrimitiveIndices::proc(primitive: ^cgltf.primitive, vertex_count: uint) -> [dynamic]u32{
-    if primitive.indices != nil {
+    if primitive.indices != nil{
         indices := make([dynamic]u32, 0, int(primitive.indices.count))
-        for i := uint(0); i < primitive.indices.count; i += 1 {
+        for i := uint(0); i < primitive.indices.count; i += 1{
             index := cgltf.accessor_read_index(primitive.indices, i)
             append(&indices, u32(index))
         }
@@ -118,14 +131,14 @@ loadPrimitiveIndices::proc(primitive: ^cgltf.primitive, vertex_count: uint) -> [
     }
 
     indices := make([dynamic]u32, 0, int(vertex_count))
-    for i := uint(0); i < vertex_count; i += 1 {
+    for i := uint(0); i < vertex_count; i += 1{
         append(&indices, u32(i))
     }
     return indices
 }
 
 isMMDPhysicsMaterial::proc(material: ^cgltf.material) -> bool{
-    if material == nil || material.name == nil {
+    if material == nil || material.name == nil{
         return false
     }
 
@@ -156,7 +169,7 @@ loadGLTFBaseColorTexture::proc(renderer: ^Renderer, material: ^cgltf.material) -
     encoded := encoded_ptr[:int(gltf_image.buffer_view.size)]
 
     decoded_image, decode_ok := imgs.load_image_png_bytes(encoded)
-    if !decode_ok {
+    if !decode_ok{
         panic("Failed to decode embedded PNG base color texture")
     }
     defer imgs.destroy_image_data(&decoded_image)

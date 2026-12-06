@@ -51,6 +51,8 @@ Renderer::struct{
 	camera_distance: f32,
 	camera_offset: [2]f32,
 	camera_controls: CameraControlBindings,
+	gltf_import_audit: GLTFImportAudit,
+	gltf_material_audit: [dynamic]GLTFMaterialAuditEntry,
 
 	viewport_width, viewport_height: u32,
 }
@@ -60,10 +62,10 @@ allocateSRV::proc(renderer: ^Renderer, cpu: ^D3D12.CPU_DESCRIPTOR_HANDLE, gpu: ^
     renderer.srv_heap->GetGPUDescriptorHandleForHeapStart(gpu)
 
 	descriptor_index: u32
-	if len(renderer.free_srv_descriptors) > 0 {
+	if len(renderer.free_srv_descriptors) > 0{
 		descriptor_index = renderer.free_srv_descriptors[len(renderer.free_srv_descriptors)-1]
 		pop(&renderer.free_srv_descriptors)
-	} else {
+	} else{
 		assert(renderer.next_srv_descriptor < renderer.srv_descriptor_capacity, "DX12 SRV descriptor heap is full")
 		descriptor_index = renderer.next_srv_descriptor
 		renderer.next_srv_descriptor += 1
@@ -75,7 +77,7 @@ allocateSRV::proc(renderer: ^Renderer, cpu: ^D3D12.CPU_DESCRIPTOR_HANDLE, gpu: ^
 }
 
 releaseTexture::proc(renderer: ^Renderer, texture: ^Texture){
-	if texture.resource != nil {
+	if texture.resource != nil{
 		texture.resource->Release()
 		append(&renderer.free_srv_descriptors, texture.srv_descriptor_index)
 	}
@@ -89,12 +91,12 @@ queueRect::proc(renderer: ^Renderer, rect: Rect2D){
 	bottom := rect.y + rect.height
 
 	vertices := [6]Vertex{
-		{{left, top, 0}, rect.color, {0, 0}, 0},
-		{{right, top, 0}, rect.color, {0, 0}, 0},
-		{{right, bottom, 0}, rect.color, {0, 0}, 0},
-		{{left, top, 0}, rect.color, {0, 0}, 0},
-		{{right, bottom, 0}, rect.color, {0, 0}, 0},
-		{{left, bottom, 0}, rect.color, {0, 0}, 0},
+		{{left, top, 0}, rect.color, {0, 0}, 0, {0, 0, -1}},
+		{{right, top, 0}, rect.color, {0, 0}, 0, {0, 0, -1}},
+		{{right, bottom, 0}, rect.color, {0, 0}, 0, {0, 0, -1}},
+		{{left, top, 0}, rect.color, {0, 0}, 0, {0, 0, -1}},
+		{{right, bottom, 0}, rect.color, {0, 0}, 0, {0, 0, -1}},
+		{{left, bottom, 0}, rect.color, {0, 0}, 0, {0, 0, -1}},
 	}
 
 	appendRectangleVertices(renderer, vertices[:], renderer.null_srv_gpu_handle)
@@ -108,37 +110,37 @@ queueTexturedRect::proc(renderer: ^Renderer, texture: Texture, rect: Rect2D){
 	white := [4]f32{1, 1, 1, 1}
 
 	vertices := [6]Vertex{
-		{{left, top, 0}, white, {0, 0}, 1},
-		{{right, top, 0}, white, {1, 0}, 1},
-		{{right, bottom, 0}, white, {1, 1}, 1},
-		{{left, top, 0}, white, {0, 0}, 1},
-		{{right, bottom, 0}, white, {1, 1}, 1},
-		{{left, bottom, 0}, white, {0, 1}, 1},
+		{{left, top, 0}, white, {0, 0}, 1, {0, 0, -1}},
+		{{right, top, 0}, white, {1, 0}, 1, {0, 0, -1}},
+		{{right, bottom, 0}, white, {1, 1}, 1, {0, 0, -1}},
+		{{left, top, 0}, white, {0, 0}, 1, {0, 0, -1}},
+		{{right, bottom, 0}, white, {1, 1}, 1, {0, 0, -1}},
+		{{left, bottom, 0}, white, {0, 1}, 1, {0, 0, -1}},
 	}
 
 	appendRectangleVertices(renderer, vertices[:], texture.srv_gpu_handle)
 }
 
 appendRectangleVertices::proc(renderer: ^Renderer, vertices: []Vertex, texture: D3D12.GPU_DESCRIPTOR_HANDLE){
-	if len(vertices) == 0 {
+	if len(vertices) == 0{
 		return
 	}
 
 	batch := &renderer.rectangle_batch
 	needs_new_command := len(batch.commands) == 0
-	if !needs_new_command {
+	if !needs_new_command{
 		last := &batch.commands[len(batch.commands)-1]
 		needs_new_command = last.texture.ptr != texture.ptr
 	}
 
-	if needs_new_command {
+	if needs_new_command{
 		append(&batch.commands, RectangleCommand{
 			first_vertex = u32(len(batch.vertices)),
 			texture = texture,
 		})
 	}
 
-	for vertex in vertices {
+	for vertex in vertices{
 		append(&batch.vertices, vertex)
 	}
 	batch.commands[len(batch.commands)-1].vertex_count += u32(len(vertices))
@@ -146,15 +148,15 @@ appendRectangleVertices::proc(renderer: ^Renderer, vertices: []Vertex, texture: 
 
 ensureRectangleBufferCapacity::proc(renderer: ^Renderer, required_vertices: u32){
 	batch := &renderer.rectangle_batch
-	if required_vertices <= batch.gpu_capacity {
+	if required_vertices <= batch.gpu_capacity{
 		return
 	}
 
 	new_capacity := batch.gpu_capacity
-	if new_capacity == 0 {
+	if new_capacity == 0{
 		new_capacity = 256
 	}
-	for new_capacity < required_vertices {
+	for new_capacity < required_vertices{
 		new_capacity *= 2
 	}
 
@@ -191,7 +193,7 @@ ensureRectangleBufferCapacity::proc(renderer: ^Renderer, required_vertices: u32)
 	)
 	assert(hr >= 0, "Failed to grow DX12 rectangle vertex buffer")
 
-	if batch.upload_buffer != nil {
+	if batch.upload_buffer != nil{
 		batch.upload_buffer->Release()
 	}
 	batch.upload_buffer = new_buffer
@@ -201,7 +203,7 @@ ensureRectangleBufferCapacity::proc(renderer: ^Renderer, required_vertices: u32)
 flushRectangleBatch::proc(renderer: ^Renderer){
 	batch := &renderer.rectangle_batch
 	vertex_count := len(batch.vertices)
-	if vertex_count == 0 {
+	if vertex_count == 0{
 		return
 	}
 
@@ -222,7 +224,7 @@ flushRectangleBatch::proc(renderer: ^Renderer){
 	renderer.command_list->IASetVertexBuffers(0, 1, &vertex_view)
 	renderer.command_list->IASetPrimitiveTopology(.TRIANGLELIST)
 
-	for command in batch.commands {
+	for command in batch.commands{
 		renderer.command_list->SetGraphicsRootDescriptorTable(1, command.texture)
 		renderer.command_list->DrawInstanced(command.vertex_count, 1, command.first_vertex, 0)
 	}
@@ -307,7 +309,7 @@ createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height:
     source_bytes := ([^]u8)(raw_data(pixels))[:len(pixels) * 4]
     row_bytes := int(width) * 4
 
-    for row in 0..<int(row_count) {
+    for row in 0..<int(row_count){
         source_offset := row * row_bytes
         upload_offset := int(footprint.Offset) + row * int(footprint.Footprint.RowPitch)
         copy(upload_bytes[upload_offset:upload_offset + row_bytes], source_bytes[source_offset:source_offset + row_bytes])
@@ -391,7 +393,7 @@ wait_for_gpu::proc(renderer: ^Renderer){
     hr := renderer.command_queue->Signal(renderer.fence, renderer.fence_value)
     assert(hr >= 0, "Failed to signal D3D12 fence")
 
-    if renderer.fence->GetCompletedValue() < renderer.fence_value {
+    if renderer.fence->GetCompletedValue() < renderer.fence_value{
         hr = renderer.fence->SetEventOnCompletion(renderer.fence_value, renderer.fence_event)
         assert(hr >= 0, "Failed to set D3D12 fence event")
 
@@ -408,7 +410,7 @@ resize::proc(renderer: ^Renderer, width, height: u32){
     wait_for_gpu(renderer)
 
     for &buffer in renderer.back_buffers{
-        if buffer != nil {
+        if buffer != nil{
             buffer->Release()
             buffer = nil
         }
@@ -427,15 +429,16 @@ destroy::proc(renderer: ^Renderer){
 	if renderer.command_queue != nil && renderer.fence != nil {
 		wait_for_gpu(renderer)
 	}
-	for &entry in renderer.simple_text_cache {
+	for &entry in renderer.simple_text_cache{
 		if entry.texture.resource != nil { entry.texture.resource->Release() }
 		delete(entry.text)
 	}
 	delete(renderer.simple_text_cache)
+	destroyGLTFImportAudit(renderer)
 	delete(renderer.free_srv_descriptors)
 	if renderer.rectangle_batch.upload_buffer != nil { renderer.rectangle_batch.upload_buffer->Release() }
 	if renderer.depth_buffer != nil { renderer.depth_buffer->Release() }
-	for &buffer in renderer.back_buffers {
+	for &buffer in renderer.back_buffers{
 		if buffer != nil { buffer->Release(); buffer = nil }
 	}
 	if renderer.pipeline_3d_state != nil { renderer.pipeline_3d_state->Release() }

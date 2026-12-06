@@ -1,6 +1,6 @@
 package graphics
 
-CameraControlBindings::struct {
+CameraControlBindings::struct{
     move_left, move_right: u32,
     move_up, move_down: u32,
     move_z_negative, move_z_positive: u32,
@@ -17,8 +17,8 @@ DEFAULT_CAMERA_CONTROLS :: CameraControlBindings{
     move_up = u32('W'), move_down = u32('S'),
     move_z_negative = u32('E'), move_z_positive = u32('Q'),
     pan_speed = 0.04,
-    move_z_speed = 0.12,
-    wheel_z_step = 0.6,
+    move_z_speed = 0.36,
+    wheel_z_step = 0.1,
     min_z = 0.0,
     max_z = 5.0,
     min_x = -5.0,

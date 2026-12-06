@@ -36,7 +36,7 @@ loadSimpleTextFont::proc() -> win.HANDLE{
 
 queueSimpleText::proc(renderer: ^Renderer, text: string, size: f32, x, y: f32){
     pixel_size := i32(size)
-    if len(text) == 0 || pixel_size <= 0 {
+    if len(text) == 0 || pixel_size <= 0{
         return
     }
 
@@ -50,7 +50,7 @@ queueSimpleText::proc(renderer: ^Renderer, text: string, size: f32, x, y: f32){
     })
 }
 
-getOrCreateSimpleText::proc(renderer: ^Renderer, text: string, size: i32) -> SimpleTextCacheEntry {
+getOrCreateSimpleText::proc(renderer: ^Renderer, text: string, size: i32) -> SimpleTextCacheEntry{
     for &entry in renderer.simple_text_cache{
         if entry.text == text && entry.size == size{
             entry.last_used_frame = renderer.frame_index
@@ -82,26 +82,26 @@ getOrCreateSimpleText::proc(renderer: ^Renderer, text: string, size: i32) -> Sim
 evictUnusedSimpleText::proc(renderer: ^Renderer){
 	wait_for_gpu(renderer)
 	i := 0
-	for i < len(renderer.simple_text_cache) {
+	for i < len(renderer.simple_text_cache){
 		entry := &renderer.simple_text_cache[i]
-		if entry.last_used_frame == renderer.frame_index {
+		if entry.last_used_frame == renderer.frame_index{
 			i += 1
 			continue
 		}
 		releaseTexture(renderer, &entry.texture)
 		delete(entry.text)
 		last := len(renderer.simple_text_cache) - 1
-		if i != last {
+		if i != last{
 			renderer.simple_text_cache[i] = renderer.simple_text_cache[last]
 		}
 		pop(&renderer.simple_text_cache)
-		if len(renderer.simple_text_cache) < MAX_CACHED_SIMPLE_TEXTS {
+		if len(renderer.simple_text_cache) < MAX_CACHED_SIMPLE_TEXTS{
 			break
 		}
 	}
 }
 
-rasterizeSimpleText::proc(text: string, size: i32) -> Simple_Text_Bitmap {
+rasterizeSimpleText::proc(text: string, size: i32) -> Simple_Text_Bitmap{
     wide := make([]u16, len(text) + 1)
     defer delete(wide)
     wide_len := utf16.encode_string(wide, text)
@@ -154,7 +154,7 @@ rasterizeSimpleText::proc(text: string, size: i32) -> Simple_Text_Bitmap {
     defer win.SelectObject(dc, previous_dib)
 
     dib_pixels := ([^]u8)(dib_bits)[:width * height * 4]
-    for i in 0..<len(dib_pixels) {
+    for i in 0..<len(dib_pixels){
         dib_pixels[i] = 0
     }
     win.SetBkMode(dc, .OPAQUE)
@@ -164,7 +164,7 @@ rasterizeSimpleText::proc(text: string, size: i32) -> Simple_Text_Bitmap {
     assert(ok != win.FALSE, "Could not rasterize text")
 
     rgba := make([][4]u8, width * height)
-    for i in 0..<len(rgba) {
+    for i in 0..<len(rgba){
         coverage := dib_pixels[i * 4 + 2]
         rgba[i] = [4]u8{255, 255, 255, coverage}
     }

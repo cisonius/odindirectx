@@ -12,6 +12,7 @@ Vertex::struct{
 	color:    [4]f32,
 	texcoord: [2]f32,
 	textured: f32,
+	normal:   [3]f32,
 }
 
 Rect2D::struct{
@@ -33,6 +34,7 @@ MeshInstance::struct{
 	mesh: Mesh,
 	transform: linalg.Matrix4f32,
 	texture: Texture,
+	shade_class: f32,
 }
 
 Texture::struct{

@@ -73,7 +73,7 @@ OPAQUE_BLEND_DESC::D3D12.BLEND_DESC{
 	},
 }
 
-VERTEX_INPUT_ELEMENTS::[4]D3D12.INPUT_ELEMENT_DESC{
+VERTEX_INPUT_ELEMENTS::[5]D3D12.INPUT_ELEMENT_DESC{
 	{
 		SemanticName         = "POSITION",
 		Format               = .R32G32B32_FLOAT,
@@ -103,6 +103,14 @@ VERTEX_INPUT_ELEMENTS::[4]D3D12.INPUT_ELEMENT_DESC{
 		Format               = .R32_FLOAT,
 		InputSlot            = 0,
 		AlignedByteOffset    = 36,
+		InputSlotClass       = .PER_VERTEX_DATA,
+		InstanceDataStepRate = 0,
+	},
+	{
+		SemanticName         = "NORMAL",
+		Format               = .R32G32B32_FLOAT,
+		InputSlot            = 0,
+		AlignedByteOffset    = 40,
 		InputSlotClass       = .PER_VERTEX_DATA,
 		InstanceDataStepRate = 0,
 	},
@@ -288,7 +296,7 @@ createRootSignature::proc(renderer: ^Renderer){
 			Constants = {
 				ShaderRegister = 0, // b0
 				RegisterSpace  = 0,
-				Num32BitValues = 16,
+				Num32BitValues = 36,
 			},
 			ShaderVisibility = .VERTEX,
 		},

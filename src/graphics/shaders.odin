@@ -13,7 +13,7 @@ compileShader::proc(source: string, source_name, entry_point, target: cstring) -
 	errors: ^d3d_common.ID3D10Blob
 
 	hr := d3d_compiler.Compile(raw_data(source), uint(len(source)), source_name, nil, nil, entry_point, target, 0, 0, &shader, &errors)
-	if errors != nil {
+	if errors != nil{
 		errors->Release()
 	}
 	assert(hr >= 0, "Failed to compile DX12 shader")

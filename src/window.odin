@@ -7,7 +7,7 @@ import "core:unicode/utf16"
 foreign import dwmapi "system:dwmapi.lib"
 
 foreign dwmapi{
-    DwmSetWindowAttribute :: proc "stdcall" (hwnd: win.HWND, attribute: u32, value: rawptr, value_size: u32) -> i32 ---
+    DwmSetWindowAttribute::proc "stdcall" (hwnd: win.HWND, attribute: u32, value: rawptr, value_size: u32) -> i32 ---
 }
 
 WINDOW_CLASS :: "OdinWindow"
