@@ -25,7 +25,7 @@ draw::proc(renderer: ^Renderer, meshes: []MeshInstance){
 	}
 
 	queueOverlay(renderer)
-	updateCameraZoom(renderer, mouseWheelDelta())
+	updateCameraControls(renderer, renderer.camera_controls)
 
 	beginFrame(renderer)
 	flushRectangleBatch(renderer)
@@ -59,29 +59,6 @@ makeViewProjection::proc(renderer: ^Renderer) -> linalg.Matrix4f32 {
     depth_remap[2, 2] = 0.5
     depth_remap[2, 3] = 0.5
 
-	view := linalg.matrix4_translate(linalg.Vector3f32{0, 0, renderer.camera_distance})
+	view := linalg.matrix4_translate(linalg.Vector3f32{renderer.camera_offset[0], renderer.camera_offset[1], renderer.camera_distance})
 	return depth_remap * projection * view
-}
-
-updateCameraZoom::proc(renderer: ^Renderer, wheel_delta: i32){
-	// Win32 reports 120 units per wheel notch. Apply smaller increments for
-	// high-resolution wheels while keeping the camera inside useful bounds.
-	steps := f32(wheel_delta) / 120.0
-	if steps > 0 {
-		for _ in 0..<int(steps) {
-			renderer.camera_distance *= 0.9
-		}
-		if steps < 1 {
-			renderer.camera_distance *= 1.0 - 0.1 * steps
-		}
-	} else if steps < 0 {
-		steps = -steps
-		for _ in 0..<int(steps) {
-			renderer.camera_distance /= 0.9
-		}
-		if steps < 1 {
-			renderer.camera_distance /= 1.0 - 0.1 * steps
-		}
-	}
-	renderer.camera_distance = min(max(renderer.camera_distance, 2.0), 80.0)
 }

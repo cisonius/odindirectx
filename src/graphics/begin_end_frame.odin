@@ -142,4 +142,4 @@ presentFrame::#force_inline proc(renderer: ^Renderer){
 	assert(hr >= 0, "Failed to present D3D12 frame")
 }
 
-PRESENT_ON_VSYNC::0
+PRESENT_ON_VSYNC::1

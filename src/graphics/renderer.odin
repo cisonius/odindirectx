@@ -49,6 +49,8 @@ Renderer::struct{
 	simple_text_cache: [dynamic]SimpleTextCacheEntry,
 	frame_index: u64,
 	camera_distance: f32,
+	camera_offset: [2]f32,
+	camera_controls: CameraControlBindings,
 
 	viewport_width, viewport_height: u32,
 }
