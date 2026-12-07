@@ -24,6 +24,15 @@ main::proc(){
         hwnd = hwnd,
         renderer = &renderer,
     }
+    win.SetWindowLongPtrW(hwnd, win.GWLP_USERDATA, win.LONG_PTR(uintptr(&state)))
+    win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
+    win.UpdateWindow(hwnd)
+    toggleFullscreen(hwnd, &state)
+
+    gx.queueSimpleText(&renderer, "Loading...", 40, 40, 32)
+    gx.beginFrame(&renderer)
+    gx.flushRectangleBatch(&renderer)
+    gx.endFrame(&renderer)
 
     acheron_meshes := gx.loadGLBMeshes(&renderer, "resources/models/acheron.glb")
 
@@ -40,10 +49,5 @@ main::proc(){
         delete(acheron_meshes)
     }
 
-    win.SetWindowLongPtrW(hwnd, win.GWLP_USERDATA, win.LONG_PTR(uintptr(&state)))
-    win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
-    win.UpdateWindow(hwnd)
-
-    toggleFullscreen(hwnd, &state)
     runMessageLoop(&state)
 }

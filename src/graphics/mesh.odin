@@ -3,7 +3,7 @@ package graphics
 import D3D12 "vendor:directx/d3d12"
 import linalg "core:math/linalg"
 
-rotateMesh::proc(instance: ^MeshInstance, degrees_y: f32) {
+rotateMesh::proc(instance: ^MeshInstance, degrees_y: f32){
 	angle_radians := degrees_y * f32(linalg.PI / 180.0)
 	rotation := linalg.matrix4_rotate(
 		angle_radians,
@@ -84,7 +84,7 @@ drawMesh::proc(renderer: ^Renderer, mesh: Mesh){
 		index_view := mesh.index_view
 		renderer.command_list->IASetIndexBuffer(&index_view)
 		renderer.command_list->DrawIndexedInstanced(mesh.index_count, 1, 0, 0, 0)
-	} else {
+	} else{
 		renderer.command_list->DrawInstanced(mesh.vertex_count, 1, 0, 0)
 	}
 }

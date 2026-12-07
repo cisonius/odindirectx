@@ -20,12 +20,16 @@ draw::proc(renderer: ^Renderer, meshes: []MeshInstance){
 	frame_start := time.tick_now()
 	renderer.frame_index += 1
 
-	if !isKeyDown(u32(' ')){
+	if wasKeyPressed(u32(' ')) {
+		renderer.spin_paused = !renderer.spin_paused
+	}
+	if !renderer.spin_paused {
 		for &instance in meshes{
 			rotateMesh(&instance, 0.5)
 		}
 	}
 
+	updateShaderTuning(renderer)
 	queueOverlay(renderer)
 	updateCameraControls(renderer, renderer.camera_controls)
 
@@ -47,6 +51,16 @@ draw::proc(renderer: ^Renderer, meshes: []MeshInstance){
 			-renderer.camera_distance,
 		}
 		renderer.command_list->SetGraphicsRoot32BitConstants(0, 4, &shade_params[0], 32)
+		tuning := renderer.shader_tuning
+		lighting_params := [4]f32{
+			tuning.toon_threshold,
+			tuning.toon_softness,
+			tuning.shadow_strength,
+			tuning.skin_fill,
+		}
+		hair_params := [4]f32{tuning.hair_sheen, 0, 0, 0}
+		renderer.command_list->SetGraphicsRoot32BitConstants(0, 4, &lighting_params[0], 36)
+		renderer.command_list->SetGraphicsRoot32BitConstants(0, 4, &hair_params[0], 40)
 		texture_handle := renderer.null_srv_gpu_handle
 		if instance.texture.resource != nil{
 			texture_handle = instance.texture.srv_gpu_handle

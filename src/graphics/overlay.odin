@@ -15,7 +15,7 @@ FPSTracker::struct{
 fps_tracker: FPSTracker
 
 queueOverlay::proc(renderer: ^Renderer){
-	drawFpsTracker(renderer)
+	queueFpsTracker(renderer)
 	label := fmt.aprintf("Resolution: %dx%d", renderer.viewport_width, renderer.viewport_height)
 	defer delete(label)
 	queueSimpleText(renderer, label, 24, 20, 54)
@@ -28,11 +28,12 @@ queueOverlay::proc(renderer: ^Renderer){
 )
 	defer delete(camera_position)
 	queueSimpleText(renderer, camera_position, 24, 20, 88)
+	queueShaderTuningOverlay(renderer)
 
 	queueGLTFImportAudit(renderer)
 }
 
-drawFpsTracker::proc(renderer: ^Renderer){
+queueFpsTracker::proc(renderer: ^Renderer){
 	now := time.tick_now()
 	fps_tracker.frame_count += 1
 	if !fps_tracker.initialized{

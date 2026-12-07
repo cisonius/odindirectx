@@ -138,6 +138,7 @@ init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
 	renderer.viewport_height = height
 	renderer.camera_distance = DEFAULT_CAMERA_DISTANCE
 	renderer.camera_controls = DEFAULT_CAMERA_CONTROLS
+	renderer.shader_tuning = DEFAULT_SHADER_TUNING
 
 	createDevice(&renderer)
 	createSwapChain(&renderer, hwnd, width, height)
@@ -296,7 +297,7 @@ createRootSignature::proc(renderer: ^Renderer){
 			Constants = {
 				ShaderRegister = 0, // b0
 				RegisterSpace  = 0,
-				Num32BitValues = 36,
+				Num32BitValues = 44,
 			},
 			ShaderVisibility = .VERTEX,
 		},

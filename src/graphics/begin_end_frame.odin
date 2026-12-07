@@ -4,7 +4,7 @@ import win "core:sys/windows"
 import DXGI "vendor:directx/dxgi"
 import D3D12 "vendor:directx/d3d12"
 
-beginFrame::#force_inline proc(renderer: ^Renderer){
+beginFrame::#force_inline proc(renderer: ^Renderer){ //functions with queue come before beginFrame functions with draw/flush come after
 	acquireFrameContext(renderer)
 	resetFrameCommands(renderer)
 	setupFramePipeline(renderer)
