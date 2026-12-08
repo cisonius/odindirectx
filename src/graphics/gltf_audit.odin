@@ -2,20 +2,25 @@ package graphics
 
 // GLB IMPORT AUDIT AND MATERIAL CLASSIFICATION
 //
-// This file owns the readback diagnostics for imported GLB primitives. The
-// audit is updated only after the importer has found each primitive's actual
-// accessors, read its vertex data, and attempted to load its base-color
-// texture. It records raw material names exactly as cgltf exposes them, plus
-// primitive counts, vertex-attribute availability, texture success, and the
-// shader class assigned to each material. The overlay prints these records so
-// material and attribute assumptions can be checked against the asset itself.
+// This file owns the diagnostics for GLB data that the importer actually
+// reads. For every imported primitive it records whether NORMAL and UV0
+// accessors were present, whether a base-color texture loaded, and how many
+// vertex entries were read from the NORMAL and UV0 accessors. It also groups
+// primitive and attribute counts by the raw material name cgltf provides and
+// shows the shader class assigned to each material. The overlay presents these
+// totals and per-material records to help verify importer behavior against the
+// asset. The shader-class assignment is made by this program from material
+// names; it is not a shader class stored in the GLB.
 //
 // cgltf currently exposes some JSON-escaped Unicode names literally (for
-// example, "\\u989c" instead of "颜"), so matching accepts both spellings.
-// Class 0 uses the general toon ramp, class 1 gives face and exposed skin a
-// shared flat fill, class 2 preserves facial-detail colors without lighting,
-// and class 3 applies the toon ramp plus a restrained hair sheen. The shader
-// receives this class through the per-instance root constants in draw.odin.
+// example, "\\u989c" instead of "颜"), so material matching accepts both the
+// decoded and escaped spelling. The name rules assign class 0 to the general
+// toon ramp, class 1 to face and exposed skin for a shared flat fill, class 2
+// to facial details to preserve their base colors without lighting, and class
+// 3 to hair for the toon ramp. draw.odin sends this program-assigned class to
+// the shader as a per-instance root constant. These classifications are
+// intentionally not included in the GLB readback totals as separate category
+// counters; the per-material listing already shows the assigned class.
 
 import "core:fmt"
 import strings "core:strings"
@@ -25,11 +30,6 @@ GLTFImportAudit::struct{
 	primitives: u32,
 	normal_primitives, texcoord0_primitives, textured_primitives: u32,
 	normal_vertices_read, texcoord0_vertices_read: u64,
-	face_material_primitives, skin_material_primitives: u32,
-	hair_material_primitives, facial_detail_material_primitives: u32,
-	other_material_primitives: u32,
-	shade_default_primitives, shade_skin_primitives: u32,
-	shade_detail_primitives, shade_hair_primitives: u32,
 }
 
 GLTFMaterialAuditEntry::struct{
@@ -83,42 +83,13 @@ auditGLTFPrimitive::proc(renderer: ^Renderer, material: ^cgltf.material, has_tex
 	if has_base_color_texture{
 		audit.textured_primitives += 1
 	}
-	if shade_class < 0.5{
-		audit.shade_default_primitives += 1
-	} else if shade_class < 1.5{
-		audit.shade_skin_primitives += 1
-	} else if shade_class < 2.5{
-		audit.shade_detail_primitives += 1
-	} else{
-		audit.shade_hair_primitives += 1
-	}
-
 	if material == nil || material.name == nil{
-		audit.other_material_primitives += 1
 		recordGLTFMaterialAudit(renderer, "<unnamed>", has_normals, has_texcoord0, has_base_color_texture, shade_class)
 		return
 	}
 
 	name := string(material.name)
 	recordGLTFMaterialAudit(renderer, name, has_normals, has_texcoord0, has_base_color_texture, shade_class)
-	if gltfMaterialNameMatches(name, "颜", "\\u989c"){
-		audit.face_material_primitives += 1
-	} else if gltfMaterialNameMatches(name, "体", "\\u4f53") || gltfMaterialNameMatches(name, "体+", "\\u4f53+"){
-		audit.skin_material_primitives += 1
-	} else if gltfMaterialNameMatches(name, "发", "\\u53d1") || gltfMaterialNameMatches(name, "发2", "\\u53d12"){
-		audit.hair_material_primitives += 1
-	} else if gltfMaterialNameMatches(name, "白目", "\\u767d\\u76ee") ||
-		gltfMaterialNameMatches(name, "目", "\\u76ee") ||
-		gltfMaterialNameMatches(name, "目光", "\\u76ee\\u5149") ||
-		gltfMaterialNameMatches(name, "睫", "\\u776b") ||
-		gltfMaterialNameMatches(name, "眉", "\\u7709") ||
-		gltfMaterialNameMatches(name, "口", "\\u53e3") ||
-		gltfMaterialNameMatches(name, "齿", "\\u9f7f") ||
-		gltfMaterialNameMatches(name, "目影", "\\u76ee\\u5f71"){
-		audit.facial_detail_material_primitives += 1
-	} else{
-		audit.other_material_primitives += 1
-	}
 }
 
 recordGLTFMaterialAudit::proc(renderer: ^Renderer, name: string, has_normals, has_texcoord0, has_texture: bool, shade_class: f32){

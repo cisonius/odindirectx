@@ -28,8 +28,6 @@ queueOverlay::proc(renderer: ^Renderer){
 )
 	defer delete(camera_position)
 	queueSimpleText(renderer, camera_position, 24, 20, 88)
-	queueShaderTuningOverlay(renderer)
-
 	queueGLTFImportAudit(renderer)
 }
 

@@ -1,23 +1,8 @@
 package graphics
 
 import linalg "core:math/linalg"
-import "core:fmt"
-import "core:time"
-
-FRAME_TIMING_SAMPLE_NS :: 1_000_000_000
-
-FrameTimingTracker::struct{
-	sample_start: time.Tick,
-	frame_count: i64,
-	total_frame_time_ns: i64,
-	total_present_time_ns: i64,
-	initialized: bool,
-}
-
-frame_timing_tracker: FrameTimingTracker
 
 draw::proc(renderer: ^Renderer, meshes: []MeshInstance){
-	frame_start := time.tick_now()
 	renderer.frame_index += 1
 
 	if wasKeyPressed(u32(' ')) {
@@ -29,7 +14,6 @@ draw::proc(renderer: ^Renderer, meshes: []MeshInstance){
 		}
 	}
 
-	updateShaderTuning(renderer)
 	queueOverlay(renderer)
 	updateCameraControls(renderer, renderer.camera_controls)
 
@@ -44,23 +28,7 @@ draw::proc(renderer: ^Renderer, meshes: []MeshInstance){
 		model_view_projection := view_projection * instance.transform
 		renderer.command_list->SetGraphicsRoot32BitConstants(0, 16, &model_view_projection[0, 0], 0)
 		renderer.command_list->SetGraphicsRoot32BitConstants(0, 16, &instance.transform[0, 0], 16)
-		shade_params := [4]f32{
-			instance.shade_class,
-			-renderer.camera_offset[0],
-			-renderer.camera_offset[1],
-			-renderer.camera_distance,
-		}
-		renderer.command_list->SetGraphicsRoot32BitConstants(0, 4, &shade_params[0], 32)
-		tuning := renderer.shader_tuning
-		lighting_params := [4]f32{
-			tuning.toon_threshold,
-			tuning.toon_softness,
-			tuning.shadow_strength,
-			tuning.skin_fill,
-		}
-		hair_params := [4]f32{tuning.hair_sheen, 0, 0, 0}
-		renderer.command_list->SetGraphicsRoot32BitConstants(0, 4, &lighting_params[0], 36)
-		renderer.command_list->SetGraphicsRoot32BitConstants(0, 4, &hair_params[0], 40)
+		renderer.command_list->SetGraphicsRoot32BitConstants(0, 1, &instance.shade_class, 32)
 		texture_handle := renderer.null_srv_gpu_handle
 		if instance.texture.resource != nil{
 			texture_handle = instance.texture.srv_gpu_handle

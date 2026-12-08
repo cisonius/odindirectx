@@ -37,14 +37,6 @@ MeshInstance::struct{
 	shade_class: f32,
 }
 
-ShaderTuning::struct{
-	toon_threshold: f32,
-	toon_softness: f32,
-	shadow_strength: f32,
-	skin_fill: f32,
-	hair_sheen: f32,
-}
-
 Texture::struct{
     resource: ^D3D12.IResource,
     srv_gpu_handle: D3D12.GPU_DESCRIPTOR_HANDLE,

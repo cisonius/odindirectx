@@ -51,7 +51,6 @@ Renderer::struct{
 	camera_distance: f32,
 	camera_offset: [2]f32,
 	camera_controls: CameraControlBindings,
-	shader_tuning: ShaderTuning,
 	spin_paused: bool,
 	gltf_import_audit: GLTFImportAudit,
 	gltf_material_audit: [dynamic]GLTFMaterialAuditEntry,
