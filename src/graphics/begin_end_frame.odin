@@ -98,11 +98,10 @@ beginBackBufferRender::#force_inline proc(renderer: ^Renderer){
 	rtv: D3D12.CPU_DESCRIPTOR_HANDLE
 	renderer.rtv_heap->GetCPUDescriptorHandleForHeapStart(&rtv)
 	rtv.ptr += D3D12.SIZE_T(u64(renderer.current_frame) * u64(renderer.rtv_descriptor_size))
-	renderer.command_list->OMSetRenderTargets(1, &rtv, win.FALSE, &renderer.dsv_handle)
+	renderer.command_list->OMSetRenderTargets(1, &rtv, win.FALSE, nil)
 
 	clear_color := CLEAR_COLOR
 	renderer.command_list->ClearRenderTargetView(rtv, &clear_color, 0, nil)
-	renderer.command_list->ClearDepthStencilView(renderer.dsv_handle, {.DEPTH}, 1.0, 0, 0, nil)
 }
 
 endBackBufferRender::#force_inline proc(renderer: ^Renderer){
@@ -137,9 +136,8 @@ signalFrameCompletion::#force_inline proc(renderer: ^Renderer){
 	renderer.frame_contexts[renderer.current_frame].fence_value = renderer.fence_value
 }
 
+PRESENT_ON_VSYNC::1
 presentFrame::#force_inline proc(renderer: ^Renderer){
 	hr := renderer.swapchain->Present(PRESENT_ON_VSYNC, {})
 	assert(hr >= 0, "Failed to present D3D12 frame")
 }
-
-PRESENT_ON_VSYNC::1

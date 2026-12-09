@@ -4,6 +4,8 @@ import D3D12 "vendor:directx/d3d12"
 import linalg "core:math/linalg"
 
 CLEAR_COLOR :: [4]f32{0.0, 0.0, 0.0, 1.0}
+PIXEL_RENDER_SCALE :: 4
+PIXEL_HISTORY_WEIGHT :: 0.25
 LOGICAL_SIZE :: [2]f32{1920, 1080}
 MAX_CACHED_SIMPLE_TEXTS :: 256
 

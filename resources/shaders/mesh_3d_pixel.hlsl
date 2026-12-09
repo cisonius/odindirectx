@@ -10,9 +10,6 @@ struct PS_INPUT{
     float shade_class : SHADECLASS;
 };
 
-static const float TOON_CUTOFF = 0.8;
-static const float SHADOW_SOFTNESS = 0.4;
-
 float4 main(PS_INPUT input) : SV_TARGET{
     float4 texel = float4(1, 1, 1, 1);
 
@@ -31,10 +28,10 @@ float4 main(PS_INPUT input) : SV_TARGET{
     float3 base_color = input.color.rgb * texel_linear;
     float3 light_direction = normalize(float3(-0.5, 0.8, -0.6));
     float3 normal = normalize(input.normal);
-    float half_lambert = saturate(dot(normal, light_direction) * 0.5 + 0.5);
-    float band = smoothstep(TOON_CUTOFF - SHADOW_SOFTNESS * 0.5, TOON_CUTOFF + SHADOW_SOFTNESS * 0.5, half_lambert);
-    float3 shadow_tint = float3(0.60, 0.65, 0.82);
-    float3 toon_light = lerp(shadow_tint, float3(1.0, 1.0, 1.0), band);
+    float lambert = saturate(dot(normal, light_direction));
+    float3 toon_light = lambert < 0.28 ? float3(0.42, 0.48, 0.68) :
+                        lambert < 0.62 ? float3(0.70, 0.78, 0.92) :
+                                         float3(1.0, 1.0, 1.0);
 
     float3 lit_color = base_color;
     if (input.shade_class < 0.5 || input.shade_class > 2.5){
@@ -42,6 +39,8 @@ float4 main(PS_INPUT input) : SV_TARGET{
     }
 
     float3 output_color = pow(max(lit_color, 0.0), 1.0 / 2.2);
+    // Five-bit color steps echo hand-placed pixel-art palettes.
+    output_color = floor(saturate(output_color) * 31.0 + 0.5) / 31.0;
 
     return float4(output_color, input.color.a * texel.a);
 }

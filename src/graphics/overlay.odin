@@ -16,19 +16,21 @@ fps_tracker: FPSTracker
 
 queueOverlay::proc(renderer: ^Renderer){
 	queueFpsTracker(renderer)
-	label := fmt.aprintf("Resolution: %dx%d", renderer.viewport_width, renderer.viewport_height)
-	defer delete(label)
-	queueSimpleText(renderer, label, 24, 20, 54)
+	// label := fmt.aprintf("Resolution: %dx%d", renderer.viewport_width, renderer.viewport_height)
+	// defer delete(label)
+	// queueSimpleText(renderer, label, 24, 20, 54)
 
-	camera_position := fmt.aprintf(
-		"Camera: X %.2f  Y %.2f  Z %.2f",
-		-renderer.camera_offset[0],
-		-renderer.camera_offset[1],
-		-renderer.camera_distance,
-)
-	defer delete(camera_position)
-	queueSimpleText(renderer, camera_position, 24, 20, 88)
-	queueGLTFImportAudit(renderer)
+	// camera_position := fmt.aprintf("Camera: X %.2f  Y %.2f  Z %.2f", -renderer.camera_offset[0], -renderer.camera_offset[1], -renderer.camera_distance)
+	// defer delete(camera_position)
+	// queueSimpleText(renderer, camera_position, 24, 20, 88)
+	// queueGLTFImportAudit(renderer)
+}
+
+drawOverlay::proc(renderer: ^Renderer){
+	renderer.command_list->SetPipelineState(renderer.pipeline_2d_state)
+	setupFrameViewport(renderer)
+	renderer.command_list->SetGraphicsRootDescriptorTable(1, renderer.null_srv_gpu_handle)
+	flushRectangleBatch(renderer)
 }
 
 queueFpsTracker::proc(renderer: ^Renderer){

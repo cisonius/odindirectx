@@ -7,6 +7,8 @@ VERTEX_SHADER_SOURCE :: #load("../../resources/shaders/vertex.hlsl", string)
 PIXEL_SHADER_SOURCE  :: #load("../../resources/shaders/pixel.hlsl", string)
 MESH_3D_VERTEX_SHADER_SOURCE :: #load("../../resources/shaders/mesh_3d_vertex.hlsl", string)
 MESH_3D_PIXEL_SHADER_SOURCE :: #load("../../resources/shaders/mesh_3d_pixel.hlsl", string)
+COMPOSITE_VERTEX_SHADER_SOURCE :: #load("../../resources/shaders/composite_vertex.hlsl", string)
+COMPOSITE_PIXEL_SHADER_SOURCE :: #load("../../resources/shaders/composite_pixel.hlsl", string)
 
 compileShader::proc(source: string, source_name, entry_point, target: cstring) -> ^d3d_common.ID3D10Blob{
 	shader: ^d3d_common.ID3D10Blob

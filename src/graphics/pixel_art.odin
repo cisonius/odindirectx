@@ -1,0 +1,113 @@
+package graphics
+
+import win "core:sys/windows"
+import D3D12 "vendor:directx/d3d12"
+
+renderPixelArtScene::proc(renderer: ^Renderer, meshes: []MeshInstance){
+	view_projection := makeViewProjection(renderer)
+	beginPixelArtScenePass(renderer)
+	drawMeshInstances(renderer, meshes, view_projection)
+	finishPixelArtScenePass(renderer)
+}
+
+beginPixelArtScenePass::proc(renderer: ^Renderer){
+	transitionPixelArtResource(renderer, renderer.pixel_color, {.PIXEL_SHADER_RESOURCE}, {.RENDER_TARGET})
+	renderer.command_list->OMSetRenderTargets(1, &renderer.pixel_rtv_handle, win.FALSE, &renderer.dsv_handle)
+	setPixelArtViewport(renderer)
+	clearPixelArtTargets(renderer)
+}
+
+setPixelArtViewport::proc(renderer: ^Renderer){
+	viewport := D3D12.VIEWPORT{
+		Width = f32(renderer.pixel_width),
+		Height = f32(renderer.pixel_height),
+		MinDepth = 0,
+		MaxDepth = 1,
+	}
+	renderer.command_list->RSSetViewports(1, &viewport)
+
+	scissor := win.RECT{
+		left = 0,
+		top = 0,
+		right = i32(renderer.pixel_width),
+		bottom = i32(renderer.pixel_height),
+	}
+	renderer.command_list->RSSetScissorRects(1, &scissor)
+}
+
+clearPixelArtTargets::proc(renderer: ^Renderer){
+	clear_color := CLEAR_COLOR
+	renderer.command_list->ClearRenderTargetView(renderer.pixel_rtv_handle, &clear_color, 0, nil)
+	renderer.command_list->ClearDepthStencilView(renderer.dsv_handle, {.DEPTH}, 1.0, 0, 0, nil)
+}
+
+finishPixelArtScenePass::proc(renderer: ^Renderer){
+	transitionPixelArtResource(renderer, renderer.pixel_color, {.RENDER_TARGET}, {.PIXEL_SHADER_RESOURCE})
+}
+
+drawPixelArtComposite::proc(renderer: ^Renderer){
+	bindPixelArtCompositeTarget(renderer)
+	bindPixelArtCompositeInputs(renderer)
+	drawFullscreenTriangle(renderer)
+}
+
+bindPixelArtCompositeTarget::proc(renderer: ^Renderer){
+	back_buffer_rtv := backBufferRTV(renderer)
+	renderer.command_list->OMSetRenderTargets(1, &back_buffer_rtv, win.FALSE, nil)
+	setupFrameViewport(renderer)
+	renderer.command_list->SetPipelineState(renderer.pipeline_composite_state)
+}
+
+bindPixelArtCompositeInputs::proc(renderer: ^Renderer){
+	renderer.command_list->SetGraphicsRootDescriptorTable(1, renderer.pixel_srv_gpu_handle)
+
+	history_handle := renderer.pixel_srv_gpu_handle
+	history_valid := f32(0)
+	if renderer.pixel_history_valid {
+		history_handle = renderer.pixel_history_srv_gpu_handle
+		history_valid = 1
+	}
+	renderer.command_list->SetGraphicsRootDescriptorTable(2, history_handle)
+
+	temporal_settings := [2]f32{PIXEL_HISTORY_WEIGHT, history_valid}
+	renderer.command_list->SetGraphicsRoot32BitConstants(0, 2, &temporal_settings[0], 0)
+}
+
+drawFullscreenTriangle::proc(renderer: ^Renderer){
+	renderer.command_list->IASetVertexBuffers(0, 0, nil)
+	renderer.command_list->DrawInstanced(3, 1, 0, 0)
+}
+
+storePixelArtHistory::proc(renderer: ^Renderer){
+	transitionPixelArtResource(renderer, renderer.pixel_color, {.PIXEL_SHADER_RESOURCE}, {.COPY_SOURCE})
+	if renderer.pixel_history_valid {
+		transitionPixelArtResource(renderer, renderer.pixel_history, {.PIXEL_SHADER_RESOURCE}, {.COPY_DEST})
+	}
+	renderer.command_list->CopyResource(renderer.pixel_history, renderer.pixel_color)
+
+	transitionPixelArtResource(renderer, renderer.pixel_color, {.COPY_SOURCE}, {.PIXEL_SHADER_RESOURCE})
+	transitionPixelArtResource(renderer, renderer.pixel_history, {.COPY_DEST}, {.PIXEL_SHADER_RESOURCE})
+	renderer.pixel_history_valid = true
+}
+
+transitionPixelArtResource::proc(renderer: ^Renderer, resource: ^D3D12.IResource, before, after: D3D12.RESOURCE_STATES){
+	// D3D12 requires a barrier whenever a texture changes how the GPU will use it.
+	barrier := D3D12.RESOURCE_BARRIER{
+		Type = .TRANSITION,
+		Flags = {},
+		Transition = {
+			pResource = resource,
+			Subresource = D3D12.RESOURCE_BARRIER_ALL_SUBRESOURCES,
+			StateBefore = before,
+			StateAfter = after,
+		},
+	}
+	renderer.command_list->ResourceBarrier(1, &barrier)
+}
+
+backBufferRTV::proc(renderer: ^Renderer) -> D3D12.CPU_DESCRIPTOR_HANDLE{
+	rtv: D3D12.CPU_DESCRIPTOR_HANDLE
+	renderer.rtv_heap->GetCPUDescriptorHandleForHeapStart(&rtv)
+	rtv.ptr += D3D12.SIZE_T(u64(renderer.current_frame) * u64(renderer.rtv_descriptor_size))
+	return rtv
+}

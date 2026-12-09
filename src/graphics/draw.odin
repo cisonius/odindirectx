@@ -4,7 +4,19 @@ import linalg "core:math/linalg"
 
 draw::proc(renderer: ^Renderer, meshes: []MeshInstance){
 	renderer.frame_index += 1
+	updateSceneAnimation(renderer, meshes)
+	queueOverlay(renderer)
+	updateCameraControls(renderer, renderer.camera_controls)
 
+	beginFrame(renderer)
+	renderPixelArtScene(renderer, meshes)
+	drawPixelArtComposite(renderer)
+	storePixelArtHistory(renderer)
+	drawOverlay(renderer)
+	endFrame(renderer)
+}
+
+updateSceneAnimation::proc(renderer: ^Renderer, meshes: []MeshInstance){
 	if wasKeyPressed(u32(' ')) {
 		renderer.spin_paused = !renderer.spin_paused
 	}
@@ -13,17 +25,11 @@ draw::proc(renderer: ^Renderer, meshes: []MeshInstance){
 			rotateMesh(&instance, 0.5)
 		}
 	}
+}
 
-	queueOverlay(renderer)
-	updateCameraControls(renderer, renderer.camera_controls)
-
-	beginFrame(renderer)
-	flushRectangleBatch(renderer)
-	view_projection := makeViewProjection(renderer)
-
-    renderer.command_list->SetGraphicsRootSignature(renderer.root_signature)
-    renderer.command_list->SetPipelineState(renderer.pipeline_3d_state)
-
+drawMeshInstances::proc(renderer: ^Renderer, meshes: []MeshInstance, view_projection: linalg.Matrix4f32){
+	renderer.command_list->SetGraphicsRootSignature(renderer.root_signature)
+	renderer.command_list->SetPipelineState(renderer.pipeline_3d_state)
 	for &instance in meshes{
 		model_view_projection := view_projection * instance.transform
 		renderer.command_list->SetGraphicsRoot32BitConstants(0, 16, &model_view_projection[0, 0], 0)
@@ -37,8 +43,6 @@ draw::proc(renderer: ^Renderer, meshes: []MeshInstance){
 		renderer.command_list->SetGraphicsRootDescriptorTable(1, texture_handle)
 		drawMesh(renderer, instance.mesh)
 	}
-
-	endFrame(renderer)
 }
 
 makeViewProjection::proc(renderer: ^Renderer) -> linalg.Matrix4f32{

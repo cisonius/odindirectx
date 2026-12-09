@@ -34,6 +34,18 @@ Renderer::struct{
 	root_signature: ^D3D12.IRootSignature,
 	pipeline_2d_state: ^D3D12.IPipelineState,
 	pipeline_3d_state: ^D3D12.IPipelineState,
+	pipeline_composite_state: ^D3D12.IPipelineState,
+
+	pixel_color: ^D3D12.IResource,
+	pixel_history: ^D3D12.IResource,
+	pixel_rtv_heap: ^D3D12.IDescriptorHeap,
+	pixel_rtv_handle: D3D12.CPU_DESCRIPTOR_HANDLE,
+	pixel_srv_gpu_handle: D3D12.GPU_DESCRIPTOR_HANDLE,
+	pixel_srv_descriptor_index: u32,
+	pixel_history_srv_gpu_handle: D3D12.GPU_DESCRIPTOR_HANDLE,
+	pixel_history_srv_descriptor_index: u32,
+	pixel_history_valid: bool,
+	pixel_width, pixel_height: u32,
 
 	srv_heap: ^D3D12.IDescriptorHeap,
 	null_srv_gpu_handle: D3D12.GPU_DESCRIPTOR_HANDLE,
@@ -423,7 +435,7 @@ resize::proc(renderer: ^Renderer, width, height: u32){
     renderer.viewport_width = width
     renderer.viewport_height = height
     recreateBackBufferViews(renderer)
-    createDepthBuffer(renderer)
+    createPixelArtTarget(renderer)
 }
 
 destroy::proc(renderer: ^Renderer){
@@ -443,6 +455,10 @@ destroy::proc(renderer: ^Renderer){
 		if buffer != nil { buffer->Release(); buffer = nil }
 	}
 	if renderer.pipeline_3d_state != nil { renderer.pipeline_3d_state->Release() }
+	if renderer.pipeline_composite_state != nil { renderer.pipeline_composite_state->Release() }
+	if renderer.pixel_color != nil { renderer.pixel_color->Release() }
+	if renderer.pixel_history != nil { renderer.pixel_history->Release() }
+	if renderer.pixel_rtv_heap != nil { renderer.pixel_rtv_heap->Release() }
 	if renderer.pipeline_2d_state != nil { renderer.pipeline_2d_state->Release() }
 	if renderer.root_signature != nil { renderer.root_signature->Release() }
 	if renderer.command_list != nil { renderer.command_list->Release() }

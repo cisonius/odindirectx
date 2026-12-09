@@ -116,8 +116,8 @@ VERTEX_INPUT_ELEMENTS::[5]D3D12.INPUT_ELEMENT_DESC{
 	},
 }
 
-STATIC_LINEAR_CLAMP_SAMPLER::D3D12.STATIC_SAMPLER_DESC{
-	Filter           = .MIN_MAG_MIP_LINEAR,
+STATIC_POINT_CLAMP_SAMPLER::D3D12.STATIC_SAMPLER_DESC{
+	Filter           = .MIN_MAG_MIP_POINT,
 	AddressU         = .CLAMP,
 	AddressV         = .CLAMP,
 	AddressW         = .CLAMP,
@@ -142,13 +142,14 @@ init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
 	createDevice(&renderer)
 	createSwapChain(&renderer, hwnd, width, height)
 	createBackBufferViews(&renderer)
-	createDepthBuffer(&renderer)
 	createCommandObjects(&renderer)
 	createFence(&renderer)
 	createRootSignature(&renderer)
 	create2DPipelineState(&renderer)
 	create3DPipelineState(&renderer)
 	createNullSRV(&renderer)
+	createPixelArtTarget(&renderer)
+	createCompositePipelineState(&renderer)
 	renderer.simple_text_font_handle = loadSimpleTextFont()
 
 	return renderer
@@ -214,48 +215,6 @@ recreateBackBufferViews::proc(renderer: ^Renderer){
 	}
 }
 
-createDepthBuffer::proc(renderer: ^Renderer){
-	if renderer.dsv_heap == nil{
-		renderer.dsv_heap, _ = createDescriptorHeap(renderer.device, .DSV, 1, {}, "Failed to create depth-stencil descriptor heap")
-		renderer.dsv_heap->GetCPUDescriptorHandleForHeapStart(&renderer.dsv_handle)
-	}
-
-	if renderer.depth_buffer != nil{
-		renderer.depth_buffer->Release()
-		renderer.depth_buffer = nil
-	}
-
-	heap_properties := DEFAULT_HEAP_PROPS
-
-	resource_desc := D3D12.RESOURCE_DESC{
-		Dimension        = .TEXTURE2D,
-		Width            = u64(renderer.viewport_width),
-		Height           = renderer.viewport_height,
-		DepthOrArraySize = 1,
-		MipLevels        = 1,
-		Format           = DEPTH_BUFFER_FORMAT,
-		SampleDesc       = {Count = 1, Quality = 0},
-		Layout           = .UNKNOWN,
-		Flags            = {.ALLOW_DEPTH_STENCIL},
-	}
-
-	clear_value: D3D12.CLEAR_VALUE
-	clear_value.Format = DEPTH_BUFFER_FORMAT
-	clear_value.DepthStencil = {Depth = 1.0, Stencil = 0}
-
-	hr := renderer.device->CreateCommittedResource(&heap_properties, {}, &resource_desc, {.DEPTH_WRITE}, &clear_value, D3D12.IResource_UUID, transmute(^rawptr)(&renderer.depth_buffer))
-	assert(hr >= 0, "Failed to create depth buffer")
-
-	dsv_desc := D3D12.DEPTH_STENCIL_VIEW_DESC{
-		Format        = DEPTH_BUFFER_FORMAT,
-		ViewDimension = .TEXTURE2D,
-		Flags         = {},
-		Texture2D     = {MipSlice = 0},
-	}
-
-	renderer.device->CreateDepthStencilView(renderer.depth_buffer, &dsv_desc, renderer.dsv_handle)
-}
-
 createCommandObjects::proc(renderer: ^Renderer){
 	for i in 0..<BACK_BUFFER_COUNT {
 		hr := renderer.device->CreateCommandAllocator(
@@ -290,7 +249,14 @@ createRootSignature::proc(renderer: ^Renderer){
 		OffsetInDescriptorsFromTableStart = 0,
 	}
 
-	parameters := [2]D3D12.ROOT_PARAMETER{
+	history_srv_range := D3D12.DESCRIPTOR_RANGE{
+		RangeType = .SRV,
+		NumDescriptors = 1,
+		BaseShaderRegister = 1, // t1
+		RegisterSpace = 0,
+		OffsetInDescriptorsFromTableStart = 0,
+	}
+	parameters := [3]D3D12.ROOT_PARAMETER{
 		{
 			ParameterType = ._32BIT_CONSTANTS,
 			Constants = {
@@ -298,7 +264,7 @@ createRootSignature::proc(renderer: ^Renderer){
 				RegisterSpace  = 0,
 				Num32BitValues = 36,
 			},
-			ShaderVisibility = .VERTEX,
+			ShaderVisibility = .ALL,
 		},
 		{
 			ParameterType = .DESCRIPTOR_TABLE,
@@ -308,9 +274,17 @@ createRootSignature::proc(renderer: ^Renderer){
 			},
 			ShaderVisibility = .PIXEL,
 		},
+		{
+			ParameterType = .DESCRIPTOR_TABLE,
+			DescriptorTable = {
+				NumDescriptorRanges = 1,
+				pDescriptorRanges = &history_srv_range,
+			},
+			ShaderVisibility = .PIXEL,
+		},
 	}
 
-	sampler := STATIC_LINEAR_CLAMP_SAMPLER
+	sampler := STATIC_POINT_CLAMP_SAMPLER
 
 	desc := D3D12.ROOT_SIGNATURE_DESC{
 		NumParameters     = u32(len(parameters)),
@@ -362,6 +336,97 @@ create3DPipelineState::proc(renderer: ^Renderer){
 
 	hr := renderer.device->CreateGraphicsPipelineState(&desc, D3D12.IPipelineState_UUID, transmute(^rawptr)(&renderer.pipeline_3d_state))
 	assert(hr >= 0, "Failed to create 3D graphics pipeline state")
+}
+
+createPixelArtTarget::proc(renderer: ^Renderer){
+	if renderer.pixel_color != nil {
+		renderer.pixel_color->Release()
+		renderer.pixel_color = nil
+		append(&renderer.free_srv_descriptors, renderer.pixel_srv_descriptor_index)
+	}
+	if renderer.pixel_history != nil {
+		renderer.pixel_history->Release()
+		renderer.pixel_history = nil
+		append(&renderer.free_srv_descriptors, renderer.pixel_history_srv_descriptor_index)
+	}
+	if renderer.depth_buffer != nil {
+		renderer.depth_buffer->Release()
+		renderer.depth_buffer = nil
+	}
+	if renderer.pixel_rtv_heap == nil {
+		renderer.pixel_rtv_heap, _ = createDescriptorHeap(renderer.device, .RTV, 1, {}, "Failed to create pixel-art RTV heap")
+		renderer.pixel_rtv_heap->GetCPUDescriptorHandleForHeapStart(&renderer.pixel_rtv_handle)
+	}
+	if renderer.dsv_heap == nil {
+		renderer.dsv_heap, _ = createDescriptorHeap(renderer.device, .DSV, 1, {}, "Failed to create pixel-art DSV heap")
+		renderer.dsv_heap->GetCPUDescriptorHandleForHeapStart(&renderer.dsv_handle)
+	}
+
+	renderer.pixel_width = max(1, renderer.viewport_width / PIXEL_RENDER_SCALE)
+	renderer.pixel_height = max(1, renderer.viewport_height / PIXEL_RENDER_SCALE)
+	color_desc := D3D12.RESOURCE_DESC{
+		Dimension = .TEXTURE2D,
+		Width = u64(renderer.pixel_width),
+		Height = renderer.pixel_height,
+		DepthOrArraySize = 1,
+		MipLevels = 1,
+		Format = FRAME_BUFFER_FORMAT,
+		SampleDesc = {Count = 1, Quality = 0},
+		Layout = .UNKNOWN,
+		Flags = {.ALLOW_RENDER_TARGET},
+	}
+	clear_value := D3D12.CLEAR_VALUE{Format = FRAME_BUFFER_FORMAT, Color = CLEAR_COLOR}
+	heap_properties := DEFAULT_HEAP_PROPS
+	hr := renderer.device->CreateCommittedResource(&heap_properties, {}, &color_desc, {.PIXEL_SHADER_RESOURCE}, &clear_value, D3D12.IResource_UUID, transmute(^rawptr)(&renderer.pixel_color))
+	assert(hr >= 0, "Failed to create pixel-art color target")
+	renderer.device->CreateRenderTargetView(renderer.pixel_color, nil, renderer.pixel_rtv_handle)
+
+	cpu_srv: D3D12.CPU_DESCRIPTOR_HANDLE
+	allocateSRV(renderer, &cpu_srv, &renderer.pixel_srv_gpu_handle)
+	heap_start: D3D12.GPU_DESCRIPTOR_HANDLE
+	renderer.srv_heap->GetGPUDescriptorHandleForHeapStart(&heap_start)
+	renderer.pixel_srv_descriptor_index = u32((renderer.pixel_srv_gpu_handle.ptr - heap_start.ptr) / u64(renderer.srv_descriptor_size))
+	srv_desc := D3D12.SHADER_RESOURCE_VIEW_DESC{
+		Format = FRAME_BUFFER_FORMAT,
+		ViewDimension = .TEXTURE2D,
+		Shader4ComponentMapping = D3D12.ENCODE_SHADER_4_COMPONENT_MAPPING(0, 1, 2, 3),
+		Texture2D = {MostDetailedMip = 0, MipLevels = 1, PlaneSlice = 0, ResourceMinLODClamp = 0},
+	}
+	renderer.device->CreateShaderResourceView(renderer.pixel_color, &srv_desc, cpu_srv)
+
+	history_heap_properties := DEFAULT_HEAP_PROPS
+	history_desc := color_desc
+	history_desc.Flags = {}
+	hr = renderer.device->CreateCommittedResource(&history_heap_properties, {}, &history_desc, {.COPY_DEST}, nil, D3D12.IResource_UUID, transmute(^rawptr)(&renderer.pixel_history))
+	assert(hr >= 0, "Failed to create pixel-art history buffer")
+	history_cpu_srv: D3D12.CPU_DESCRIPTOR_HANDLE
+	allocateSRV(renderer, &history_cpu_srv, &renderer.pixel_history_srv_gpu_handle)
+	renderer.srv_heap->GetGPUDescriptorHandleForHeapStart(&heap_start)
+	renderer.pixel_history_srv_descriptor_index = u32((renderer.pixel_history_srv_gpu_handle.ptr - heap_start.ptr) / u64(renderer.srv_descriptor_size))
+	renderer.device->CreateShaderResourceView(renderer.pixel_history, &srv_desc, history_cpu_srv)
+	renderer.pixel_history_valid = false
+
+	depth_desc := color_desc
+	depth_desc.Format = DEPTH_BUFFER_FORMAT
+	depth_desc.Flags = {.ALLOW_DEPTH_STENCIL}
+	depth_clear := D3D12.CLEAR_VALUE{Format = DEPTH_BUFFER_FORMAT, DepthStencil = {Depth = 1.0, Stencil = 0}}
+	hr = renderer.device->CreateCommittedResource(&heap_properties, {}, &depth_desc, {.DEPTH_WRITE}, &depth_clear, D3D12.IResource_UUID, transmute(^rawptr)(&renderer.depth_buffer))
+	assert(hr >= 0, "Failed to create pixel-art depth buffer")
+	dsv_desc := D3D12.DEPTH_STENCIL_VIEW_DESC{Format = DEPTH_BUFFER_FORMAT, ViewDimension = .TEXTURE2D, Flags = {}, Texture2D = {MipSlice = 0}}
+	renderer.dsv_heap->GetCPUDescriptorHandleForHeapStart(&renderer.dsv_handle)
+	renderer.device->CreateDepthStencilView(renderer.depth_buffer, &dsv_desc, renderer.dsv_handle)
+}
+
+createCompositePipelineState::proc(renderer: ^Renderer){
+	vertex_blob := compileShader(COMPOSITE_VERTEX_SHADER_SOURCE, "composite_vertex.hlsl", "main", "vs_5_0")
+	defer vertex_blob->Release()
+	pixel_blob := compileShader(COMPOSITE_PIXEL_SHADER_SOURCE, "composite_pixel.hlsl", "main", "ps_5_0")
+	defer pixel_blob->Release()
+	desc := basePipelineDesc(renderer, vertex_blob, pixel_blob, nil, 0)
+	desc.BlendState = OPAQUE_BLEND_DESC
+	desc.DepthStencilState = DEPTH_STENCIL_2D
+	hr := renderer.device->CreateGraphicsPipelineState(&desc, D3D12.IPipelineState_UUID, transmute(^rawptr)(&renderer.pipeline_composite_state))
+	assert(hr >= 0, "Failed to create pixel-art composite pipeline state")
 }
 
 createNullSRV::proc(renderer: ^Renderer){
