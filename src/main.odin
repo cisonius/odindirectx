@@ -23,6 +23,7 @@ main::proc(){
     state := AppState{
         hwnd = hwnd,
         renderer = &renderer,
+        loading = true,
     }
     win.SetWindowLongPtrW(hwnd, win.GWLP_USERDATA, win.LONG_PTR(uintptr(&state)))
     win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
@@ -34,7 +35,16 @@ main::proc(){
     gx.flushRectangleBatch(&renderer)
     gx.endFrame(&renderer)
 
-    acheron_meshes := gx.loadGLBMeshes(&renderer, "resources/models/acheron.glb")
+    acheron_meshes, load_running := gx.loadGLBMeshes(&renderer, "resources/models/acheron.glb", pumpWindowMessages)
+
+    if !load_running {
+        for &mesh_instance in acheron_meshes {
+            gx.destroyMesh(&mesh_instance.mesh)
+            gx.releaseTexture(&renderer, &mesh_instance.texture)
+        }
+        delete(acheron_meshes)
+        return
+    }
 
     state.meshes = acheron_meshes[:]
     for &instance in state.meshes{
@@ -49,5 +59,6 @@ main::proc(){
         delete(acheron_meshes)
     }
 
+    state.loading = false
     runMessageLoop(&state)
 }

@@ -11,6 +11,7 @@ AppState::struct{
     meshes:   []gx.MeshInstance,
     buttons:  []gx.Button,
     button_input: gx.Button_Input_State,
+    loading: bool,
     fullscreen: bool,
     windowed_style: win.LONG_PTR,
     windowed_rect: win.RECT,
@@ -43,7 +44,7 @@ winProc::proc "stdcall" (hwnd: win.HWND, msg: win.UINT, w: win.WPARAM, l: win.LP
         case win.WM_TIMER:
             if w == win.WPARAM(RESIZE_RENDER_TIMER){
                 state := (^AppState)(uintptr(win.GetWindowLongPtrW(hwnd, win.GWLP_USERDATA)))
-                if state != nil {
+                if state != nil && !state.loading {
                     gx.draw(state.renderer, state.meshes)
                 }
             }
@@ -57,6 +58,19 @@ winProc::proc "stdcall" (hwnd: win.HWND, msg: win.UINT, w: win.WPARAM, l: win.LP
         case:
             return win.DefWindowProcW(hwnd, msg, w, l)
     }
+}
+
+pumpWindowMessages::proc() -> bool {
+    msg: win.MSG
+    running := true
+    for win.PeekMessageW(&msg, nil, 0, 0, win.PM_REMOVE) != win.FALSE{
+        if msg.message == win.WM_QUIT{
+            runtime.exit(0)
+        }
+        win.TranslateMessage(&msg)
+        win.DispatchMessageW(&msg)
+    }
+    return running
 }
 
 runMessageLoop::proc(state: ^AppState){
