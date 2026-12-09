@@ -11,16 +11,16 @@ renderPixelArtScene::proc(renderer: ^Renderer, meshes: []MeshInstance){
 }
 
 beginPixelArtScenePass::proc(renderer: ^Renderer){
-	transitionPixelArtResource(renderer, renderer.pixel_color, {.PIXEL_SHADER_RESOURCE}, {.RENDER_TARGET})
-	renderer.command_list->OMSetRenderTargets(1, &renderer.pixel_rtv_handle, win.FALSE, &renderer.dsv_handle)
+	transitionPixelArtResource(renderer, renderer.pixel_art.scene_color, {.PIXEL_SHADER_RESOURCE}, {.RENDER_TARGET})
+	renderer.command_list->OMSetRenderTargets(1, &renderer.pixel_art.rtv_handle, win.FALSE, &renderer.pixel_art.dsv_handle)
 	setPixelArtViewport(renderer)
 	clearPixelArtTargets(renderer)
 }
 
 setPixelArtViewport::proc(renderer: ^Renderer){
 	viewport := D3D12.VIEWPORT{
-		Width = f32(renderer.pixel_width),
-		Height = f32(renderer.pixel_height),
+		Width = f32(renderer.pixel_art.width),
+		Height = f32(renderer.pixel_art.height),
 		MinDepth = 0,
 		MaxDepth = 1,
 	}
@@ -29,20 +29,20 @@ setPixelArtViewport::proc(renderer: ^Renderer){
 	scissor := win.RECT{
 		left = 0,
 		top = 0,
-		right = i32(renderer.pixel_width),
-		bottom = i32(renderer.pixel_height),
+		right = i32(renderer.pixel_art.width),
+		bottom = i32(renderer.pixel_art.height),
 	}
 	renderer.command_list->RSSetScissorRects(1, &scissor)
 }
 
 clearPixelArtTargets::proc(renderer: ^Renderer){
 	clear_color := CLEAR_COLOR
-	renderer.command_list->ClearRenderTargetView(renderer.pixel_rtv_handle, &clear_color, 0, nil)
-	renderer.command_list->ClearDepthStencilView(renderer.dsv_handle, {.DEPTH}, 1.0, 0, 0, nil)
+	renderer.command_list->ClearRenderTargetView(renderer.pixel_art.rtv_handle, &clear_color, 0, nil)
+	renderer.command_list->ClearDepthStencilView(renderer.pixel_art.dsv_handle, {.DEPTH}, 1.0, 0, 0, nil)
 }
 
 finishPixelArtScenePass::proc(renderer: ^Renderer){
-	transitionPixelArtResource(renderer, renderer.pixel_color, {.RENDER_TARGET}, {.PIXEL_SHADER_RESOURCE})
+	transitionPixelArtResource(renderer, renderer.pixel_art.scene_color, {.RENDER_TARGET}, {.PIXEL_SHADER_RESOURCE})
 }
 
 drawPixelArtComposite::proc(renderer: ^Renderer){
@@ -59,12 +59,12 @@ bindPixelArtCompositeTarget::proc(renderer: ^Renderer){
 }
 
 bindPixelArtCompositeInputs::proc(renderer: ^Renderer){
-	renderer.command_list->SetGraphicsRootDescriptorTable(1, renderer.pixel_srv_gpu_handle)
+	renderer.command_list->SetGraphicsRootDescriptorTable(1, renderer.pixel_art.scene_srv_gpu_handle)
 
-	history_handle := renderer.pixel_srv_gpu_handle
+	history_handle := renderer.pixel_art.scene_srv_gpu_handle
 	history_valid := f32(0)
-	if renderer.pixel_history_valid {
-		history_handle = renderer.pixel_history_srv_gpu_handle
+	if renderer.pixel_art.history_valid {
+		history_handle = renderer.pixel_art.history_srv_gpu_handle
 		history_valid = 1
 	}
 	renderer.command_list->SetGraphicsRootDescriptorTable(2, history_handle)
@@ -79,15 +79,15 @@ drawFullscreenTriangle::proc(renderer: ^Renderer){
 }
 
 storePixelArtHistory::proc(renderer: ^Renderer){
-	transitionPixelArtResource(renderer, renderer.pixel_color, {.PIXEL_SHADER_RESOURCE}, {.COPY_SOURCE})
-	if renderer.pixel_history_valid {
-		transitionPixelArtResource(renderer, renderer.pixel_history, {.PIXEL_SHADER_RESOURCE}, {.COPY_DEST})
+	transitionPixelArtResource(renderer, renderer.pixel_art.scene_color, {.PIXEL_SHADER_RESOURCE}, {.COPY_SOURCE})
+	if renderer.pixel_art.history_valid {
+		transitionPixelArtResource(renderer, renderer.pixel_art.history_color, {.PIXEL_SHADER_RESOURCE}, {.COPY_DEST})
 	}
-	renderer.command_list->CopyResource(renderer.pixel_history, renderer.pixel_color)
+	renderer.command_list->CopyResource(renderer.pixel_art.history_color, renderer.pixel_art.scene_color)
 
-	transitionPixelArtResource(renderer, renderer.pixel_color, {.COPY_SOURCE}, {.PIXEL_SHADER_RESOURCE})
-	transitionPixelArtResource(renderer, renderer.pixel_history, {.COPY_DEST}, {.PIXEL_SHADER_RESOURCE})
-	renderer.pixel_history_valid = true
+	transitionPixelArtResource(renderer, renderer.pixel_art.scene_color, {.COPY_SOURCE}, {.PIXEL_SHADER_RESOURCE})
+	transitionPixelArtResource(renderer, renderer.pixel_art.history_color, {.COPY_DEST}, {.PIXEL_SHADER_RESOURCE})
+	renderer.pixel_art.history_valid = true
 }
 
 transitionPixelArtResource::proc(renderer: ^Renderer, resource: ^D3D12.IResource, before, after: D3D12.RESOURCE_STATES){

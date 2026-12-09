@@ -6,7 +6,7 @@ draw::proc(renderer: ^Renderer, meshes: []MeshInstance){
 	renderer.frame_index += 1
 	updateSceneAnimation(renderer, meshes)
 	queueOverlay(renderer)
-	updateCameraControls(renderer, renderer.camera_controls)
+	updateCameraControls(renderer, renderer.camera.controls)
 
 	beginFrame(renderer)
 	renderPixelArtScene(renderer, meshes)
@@ -55,6 +55,6 @@ makeViewProjection::proc(renderer: ^Renderer) -> linalg.Matrix4f32{
     depth_remap[2, 2] = 0.5
     depth_remap[2, 3] = 0.5
 
-	view := linalg.matrix4_translate(linalg.Vector3f32{renderer.camera_offset[0], renderer.camera_offset[1], renderer.camera_distance})
+	view := linalg.matrix4_translate(linalg.Vector3f32{renderer.camera.offset[0], renderer.camera.offset[1], renderer.camera.distance})
 	return depth_remap * projection * view
 }

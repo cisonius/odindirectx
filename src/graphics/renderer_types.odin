@@ -71,3 +71,28 @@ ViewportConstants::struct{
 	viewport_size: [2]f32,
 	logical_size:  [2]f32,
 }
+
+PixelArtTargets::struct{
+	scene_color: ^D3D12.IResource,
+	history_color: ^D3D12.IResource,
+	depth_buffer: ^D3D12.IResource,
+
+	rtv_heap: ^D3D12.IDescriptorHeap,
+	rtv_handle: D3D12.CPU_DESCRIPTOR_HANDLE,
+	dsv_heap: ^D3D12.IDescriptorHeap,
+	dsv_handle: D3D12.CPU_DESCRIPTOR_HANDLE,
+
+	scene_srv_gpu_handle: D3D12.GPU_DESCRIPTOR_HANDLE,
+	scene_srv_descriptor_index: u32,
+	history_srv_gpu_handle: D3D12.GPU_DESCRIPTOR_HANDLE,
+	history_srv_descriptor_index: u32,
+	history_valid: bool,
+
+	width, height: u32,
+}
+
+CameraState::struct{
+	distance: f32,
+	offset: [2]f32,
+	controls: CameraControlBindings,
+}

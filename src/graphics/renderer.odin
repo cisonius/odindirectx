@@ -13,61 +13,44 @@ FrameContext::struct{
 Renderer::struct{
 	device: ^D3D12.IDevice,
 	command_queue: ^D3D12.ICommandQueue,
-	swapchain: ^DXGI.ISwapChain1,
-	swapchain3: ^DXGI.ISwapChain3,
-
-	rtv_heap: ^D3D12.IDescriptorHeap,
-	back_buffers: [BACK_BUFFER_COUNT]^D3D12.IResource,
-	rtv_descriptor_size: u32,
-	dsv_heap: ^D3D12.IDescriptorHeap,
-	depth_buffer: ^D3D12.IResource,
-	dsv_handle: D3D12.CPU_DESCRIPTOR_HANDLE,
-
 	frame_contexts: [BACK_BUFFER_COUNT]FrameContext,
 	current_frame: u32,
 	command_list: ^D3D12.IGraphicsCommandList,
-
 	fence: ^D3D12.IFence,
 	fence_event: win.HANDLE,
 	fence_value: u64,
+
+	swapchain: ^DXGI.ISwapChain1,
+	swapchain3: ^DXGI.ISwapChain3,
+	rtv_heap: ^D3D12.IDescriptorHeap,
+	back_buffers: [BACK_BUFFER_COUNT]^D3D12.IResource,
+	rtv_descriptor_size: u32,
+	viewport_width, viewport_height: u32,
 
 	root_signature: ^D3D12.IRootSignature,
 	pipeline_2d_state: ^D3D12.IPipelineState,
 	pipeline_3d_state: ^D3D12.IPipelineState,
 	pipeline_composite_state: ^D3D12.IPipelineState,
 
-	pixel_color: ^D3D12.IResource,
-	pixel_history: ^D3D12.IResource,
-	pixel_rtv_heap: ^D3D12.IDescriptorHeap,
-	pixel_rtv_handle: D3D12.CPU_DESCRIPTOR_HANDLE,
-	pixel_srv_gpu_handle: D3D12.GPU_DESCRIPTOR_HANDLE,
-	pixel_srv_descriptor_index: u32,
-	pixel_history_srv_gpu_handle: D3D12.GPU_DESCRIPTOR_HANDLE,
-	pixel_history_srv_descriptor_index: u32,
-	pixel_history_valid: bool,
-	pixel_width, pixel_height: u32,
-
 	srv_heap: ^D3D12.IDescriptorHeap,
 	null_srv_gpu_handle: D3D12.GPU_DESCRIPTOR_HANDLE,
-
-    srv_descriptor_size: u32,
-    srv_descriptor_capacity: u32,
-    next_srv_descriptor: u32,
+	srv_descriptor_size: u32,
+	srv_descriptor_capacity: u32,
+	next_srv_descriptor: u32,
 	free_srv_descriptors: [dynamic]u32,
 
-	rectangle_batch: RectangleBatch,
+	pixel_art: PixelArtTargets,
 
+	rectangle_batch: RectangleBatch,
 	simple_text_font_handle: win.HANDLE,
 	simple_text_cache: [dynamic]SimpleTextCacheEntry,
 	frame_index: u64,
-	camera_distance: f32,
-	camera_offset: [2]f32,
-	camera_controls: CameraControlBindings,
+
+	camera: CameraState,
 	spin_paused: bool,
+
 	gltf_import_audit: GLTFImportAudit,
 	gltf_material_audit: [dynamic]GLTFMaterialAuditEntry,
-
-	viewport_width, viewport_height: u32,
 }
 
 allocateSRV::proc(renderer: ^Renderer, cpu: ^D3D12.CPU_DESCRIPTOR_HANDLE, gpu: ^D3D12.GPU_DESCRIPTOR_HANDLE){
@@ -87,6 +70,160 @@ allocateSRV::proc(renderer: ^Renderer, cpu: ^D3D12.CPU_DESCRIPTOR_HANDLE, gpu: ^
 
     cpu.ptr += D3D12.SIZE_T(offset)
     gpu.ptr += offset
+}
+
+loadPng::proc(renderer: ^Renderer, resource_name: string) -> Texture{
+    image := imgs.load_image_png(resource_name)
+    defer imgs.destroy_image_data(&image)
+
+    return createTextureFromRGBA(
+        renderer,
+        image.pixels,
+        u32(image.width),
+        u32(image.height),
+    )
+}
+
+createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height: u32) -> Texture{
+    assert(width > 0 && height > 0, "DX12 texture dimensions must be positive")
+    assert(len(pixels) == int(width) * int(height), "DX12 texture pixel count does not match dimensions")
+
+    texture_desc := D3D12.RESOURCE_DESC{
+        Dimension        = .TEXTURE2D,
+        Alignment        = 0,
+        Width            = u64(width),
+        Height           = height,
+        DepthOrArraySize = 1,
+        MipLevels        = 1,
+        Format           = .R8G8B8A8_UNORM,
+        SampleDesc       = {Count = 1, Quality = 0},
+        Layout           = .UNKNOWN,
+        Flags            = {},
+    }
+
+    default_heap := D3D12.HEAP_PROPERTIES{
+        Type             = .DEFAULT,
+        CreationNodeMask = 1,
+        VisibleNodeMask  = 1,
+    }
+
+    texture: ^D3D12.IResource
+    hr := renderer.device->CreateCommittedResource(&default_heap, {}, &texture_desc, {.COPY_DEST}, nil, D3D12.IResource_UUID, transmute(^rawptr)(&texture))
+    assert(hr >= 0, "Failed to create DX12 texture")
+
+    footprint: D3D12.PLACED_SUBRESOURCE_FOOTPRINT
+    row_count: u32
+    row_size: u64
+    upload_size: u64
+    renderer.device->GetCopyableFootprints(&texture_desc, 0, 1, 0, &footprint, &row_count, &row_size, &upload_size)
+
+    upload_heap := D3D12.HEAP_PROPERTIES{
+        Type             = .UPLOAD,
+        CreationNodeMask = 1,
+        VisibleNodeMask  = 1,
+    }
+    upload_desc := D3D12.RESOURCE_DESC{
+        Dimension        = .BUFFER,
+        Alignment        = 0,
+        Width            = upload_size,
+        Height           = 1,
+        DepthOrArraySize = 1,
+        MipLevels        = 1,
+        Format           = .UNKNOWN,
+        SampleDesc       = {Count = 1, Quality = 0},
+        Layout           = .ROW_MAJOR,
+        Flags            = {},
+    }
+
+    upload_buffer: ^D3D12.IResource
+    hr = renderer.device->CreateCommittedResource(&upload_heap, {}, &upload_desc, D3D12.RESOURCE_STATE_GENERIC_READ, nil, D3D12.IResource_UUID, transmute(^rawptr)(&upload_buffer))
+    assert(hr >= 0, "Failed to create DX12 texture upload buffer")
+
+    read_range := D3D12.RANGE{Begin = 0, End = 0}
+    mapped: rawptr
+    hr = upload_buffer->Map(0, &read_range, &mapped)
+    assert(hr >= 0, "Failed to map DX12 texture upload buffer")
+
+    upload_bytes := ([^]u8)(mapped)[:int(upload_size)]
+    source_bytes := ([^]u8)(raw_data(pixels))[:len(pixels) * 4]
+    row_bytes := int(width) * 4
+
+    for row in 0..<int(row_count){
+        source_offset := row * row_bytes
+        upload_offset := int(footprint.Offset) + row * int(footprint.Footprint.RowPitch)
+        copy(upload_bytes[upload_offset:upload_offset + row_bytes], source_bytes[source_offset:source_offset + row_bytes])
+    }
+    upload_buffer->Unmap(0, nil)
+
+    wait_for_gpu(renderer)
+
+    allocator := renderer.frame_contexts[renderer.current_frame].command_allocator
+    hr = allocator->Reset()
+    assert(hr >= 0, "Failed to reset DX12 command allocator for texture upload")
+    hr = renderer.command_list->Reset(allocator, nil)
+    assert(hr >= 0, "Failed to reset DX12 command list for texture upload")
+
+    destination := D3D12.TEXTURE_COPY_LOCATION{
+        pResource = texture,
+        Type = .SUBRESOURCE_INDEX,
+        SubresourceIndex = 0,
+    }
+    source := D3D12.TEXTURE_COPY_LOCATION{
+        pResource = upload_buffer,
+        Type = .PLACED_FOOTPRINT,
+        PlacedFootprint = footprint,
+    }
+    renderer.command_list->CopyTextureRegion(&destination, 0, 0, 0, &source, nil)
+
+    to_shader_resource := D3D12.RESOURCE_BARRIER{
+        Type = .TRANSITION,
+        Flags = {},
+        Transition = {
+            pResource = texture,
+            Subresource = D3D12.RESOURCE_BARRIER_ALL_SUBRESOURCES,
+            StateBefore = {.COPY_DEST},
+            StateAfter = {.PIXEL_SHADER_RESOURCE},
+        },
+    }
+    renderer.command_list->ResourceBarrier(1, &to_shader_resource)
+
+    hr = renderer.command_list->Close()
+    assert(hr >= 0, "Failed to close DX12 texture upload command list")
+
+    command_lists := [1]^D3D12.ICommandList{
+        transmute(^D3D12.ICommandList)renderer.command_list,
+    }
+    renderer.command_queue->ExecuteCommandLists(1, &command_lists[0])
+    wait_for_gpu(renderer)
+    upload_buffer->Release()
+
+    cpu_srv: D3D12.CPU_DESCRIPTOR_HANDLE
+    gpu_srv: D3D12.GPU_DESCRIPTOR_HANDLE
+    allocateSRV(renderer, &cpu_srv, &gpu_srv)
+	srv_heap_gpu_base: D3D12.GPU_DESCRIPTOR_HANDLE
+	renderer.srv_heap->GetGPUDescriptorHandleForHeapStart(&srv_heap_gpu_base)
+	descriptor_index := u32((gpu_srv.ptr - srv_heap_gpu_base.ptr) / u64(renderer.srv_descriptor_size))
+
+    srv_desc := D3D12.SHADER_RESOURCE_VIEW_DESC{
+        Format                  = .R8G8B8A8_UNORM,
+        ViewDimension           = .TEXTURE2D,
+        Shader4ComponentMapping = D3D12.ENCODE_SHADER_4_COMPONENT_MAPPING(0, 1, 2, 3),
+        Texture2D = {
+            MostDetailedMip = 0,
+            MipLevels = 1,
+            PlaneSlice = 0,
+            ResourceMinLODClamp = 0,
+        },
+    }
+    renderer.device->CreateShaderResourceView(texture, &srv_desc, cpu_srv)
+
+    return Texture{
+        resource = texture,
+        srv_gpu_handle = gpu_srv,
+        srv_descriptor_index = descriptor_index,
+        width = width,
+        height = height,
+    }
 }
 
 releaseTexture::proc(renderer: ^Renderer, texture: ^Texture){
@@ -246,160 +383,6 @@ flushRectangleBatch::proc(renderer: ^Renderer){
 	clear(&batch.commands)
 }
 
-loadPng::proc(renderer: ^Renderer, resource_name: string) -> Texture{
-    image := imgs.load_image_png(resource_name)
-    defer imgs.destroy_image_data(&image)
-
-    return createTextureFromRGBA(
-        renderer,
-        image.pixels,
-        u32(image.width),
-        u32(image.height),
-    )
-}
-
-createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height: u32) -> Texture{
-    assert(width > 0 && height > 0, "DX12 texture dimensions must be positive")
-    assert(len(pixels) == int(width) * int(height), "DX12 texture pixel count does not match dimensions")
-
-    texture_desc := D3D12.RESOURCE_DESC{
-        Dimension        = .TEXTURE2D,
-        Alignment        = 0,
-        Width            = u64(width),
-        Height           = height,
-        DepthOrArraySize = 1,
-        MipLevels        = 1,
-        Format           = .R8G8B8A8_UNORM,
-        SampleDesc       = {Count = 1, Quality = 0},
-        Layout           = .UNKNOWN,
-        Flags            = {},
-    }
-
-    default_heap := D3D12.HEAP_PROPERTIES{
-        Type             = .DEFAULT,
-        CreationNodeMask = 1,
-        VisibleNodeMask  = 1,
-    }
-
-    texture: ^D3D12.IResource
-    hr := renderer.device->CreateCommittedResource(&default_heap, {}, &texture_desc, {.COPY_DEST}, nil, D3D12.IResource_UUID, transmute(^rawptr)(&texture))
-    assert(hr >= 0, "Failed to create DX12 texture")
-
-    footprint: D3D12.PLACED_SUBRESOURCE_FOOTPRINT
-    row_count: u32
-    row_size: u64
-    upload_size: u64
-    renderer.device->GetCopyableFootprints(&texture_desc, 0, 1, 0, &footprint, &row_count, &row_size, &upload_size)
-
-    upload_heap := D3D12.HEAP_PROPERTIES{
-        Type             = .UPLOAD,
-        CreationNodeMask = 1,
-        VisibleNodeMask  = 1,
-    }
-    upload_desc := D3D12.RESOURCE_DESC{
-        Dimension        = .BUFFER,
-        Alignment        = 0,
-        Width            = upload_size,
-        Height           = 1,
-        DepthOrArraySize = 1,
-        MipLevels        = 1,
-        Format           = .UNKNOWN,
-        SampleDesc       = {Count = 1, Quality = 0},
-        Layout           = .ROW_MAJOR,
-        Flags            = {},
-    }
-
-    upload_buffer: ^D3D12.IResource
-    hr = renderer.device->CreateCommittedResource(&upload_heap, {}, &upload_desc, D3D12.RESOURCE_STATE_GENERIC_READ, nil, D3D12.IResource_UUID, transmute(^rawptr)(&upload_buffer))
-    assert(hr >= 0, "Failed to create DX12 texture upload buffer")
-
-    read_range := D3D12.RANGE{Begin = 0, End = 0}
-    mapped: rawptr
-    hr = upload_buffer->Map(0, &read_range, &mapped)
-    assert(hr >= 0, "Failed to map DX12 texture upload buffer")
-
-    upload_bytes := ([^]u8)(mapped)[:int(upload_size)]
-    source_bytes := ([^]u8)(raw_data(pixels))[:len(pixels) * 4]
-    row_bytes := int(width) * 4
-
-    for row in 0..<int(row_count){
-        source_offset := row * row_bytes
-        upload_offset := int(footprint.Offset) + row * int(footprint.Footprint.RowPitch)
-        copy(upload_bytes[upload_offset:upload_offset + row_bytes], source_bytes[source_offset:source_offset + row_bytes])
-    }
-    upload_buffer->Unmap(0, nil)
-
-    wait_for_gpu(renderer)
-
-    allocator := renderer.frame_contexts[renderer.current_frame].command_allocator
-    hr = allocator->Reset()
-    assert(hr >= 0, "Failed to reset DX12 command allocator for texture upload")
-    hr = renderer.command_list->Reset(allocator, nil)
-    assert(hr >= 0, "Failed to reset DX12 command list for texture upload")
-
-    destination := D3D12.TEXTURE_COPY_LOCATION{
-        pResource = texture,
-        Type = .SUBRESOURCE_INDEX,
-        SubresourceIndex = 0,
-    }
-    source := D3D12.TEXTURE_COPY_LOCATION{
-        pResource = upload_buffer,
-        Type = .PLACED_FOOTPRINT,
-        PlacedFootprint = footprint,
-    }
-    renderer.command_list->CopyTextureRegion(&destination, 0, 0, 0, &source, nil)
-
-    to_shader_resource := D3D12.RESOURCE_BARRIER{
-        Type = .TRANSITION,
-        Flags = {},
-        Transition = {
-            pResource = texture,
-            Subresource = D3D12.RESOURCE_BARRIER_ALL_SUBRESOURCES,
-            StateBefore = {.COPY_DEST},
-            StateAfter = {.PIXEL_SHADER_RESOURCE},
-        },
-    }
-    renderer.command_list->ResourceBarrier(1, &to_shader_resource)
-
-    hr = renderer.command_list->Close()
-    assert(hr >= 0, "Failed to close DX12 texture upload command list")
-
-    command_lists := [1]^D3D12.ICommandList{
-        transmute(^D3D12.ICommandList)renderer.command_list,
-    }
-    renderer.command_queue->ExecuteCommandLists(1, &command_lists[0])
-    wait_for_gpu(renderer)
-    upload_buffer->Release()
-
-    cpu_srv: D3D12.CPU_DESCRIPTOR_HANDLE
-    gpu_srv: D3D12.GPU_DESCRIPTOR_HANDLE
-    allocateSRV(renderer, &cpu_srv, &gpu_srv)
-	srv_heap_gpu_base: D3D12.GPU_DESCRIPTOR_HANDLE
-	renderer.srv_heap->GetGPUDescriptorHandleForHeapStart(&srv_heap_gpu_base)
-	descriptor_index := u32((gpu_srv.ptr - srv_heap_gpu_base.ptr) / u64(renderer.srv_descriptor_size))
-
-    srv_desc := D3D12.SHADER_RESOURCE_VIEW_DESC{
-        Format                  = .R8G8B8A8_UNORM,
-        ViewDimension           = .TEXTURE2D,
-        Shader4ComponentMapping = D3D12.ENCODE_SHADER_4_COMPONENT_MAPPING(0, 1, 2, 3),
-        Texture2D = {
-            MostDetailedMip = 0,
-            MipLevels = 1,
-            PlaneSlice = 0,
-            ResourceMinLODClamp = 0,
-        },
-    }
-    renderer.device->CreateShaderResourceView(texture, &srv_desc, cpu_srv)
-
-    return Texture{
-        resource = texture,
-        srv_gpu_handle = gpu_srv,
-        srv_descriptor_index = descriptor_index,
-        width = width,
-        height = height,
-    }
-}
-
 wait_for_gpu::proc(renderer: ^Renderer){
     renderer.fence_value += 1
 
@@ -450,15 +433,15 @@ destroy::proc(renderer: ^Renderer){
 	destroyGLTFImportAudit(renderer)
 	delete(renderer.free_srv_descriptors)
 	if renderer.rectangle_batch.upload_buffer != nil { renderer.rectangle_batch.upload_buffer->Release() }
-	if renderer.depth_buffer != nil { renderer.depth_buffer->Release() }
+	if renderer.pixel_art.depth_buffer != nil { renderer.pixel_art.depth_buffer->Release() }
 	for &buffer in renderer.back_buffers{
 		if buffer != nil { buffer->Release(); buffer = nil }
 	}
 	if renderer.pipeline_3d_state != nil { renderer.pipeline_3d_state->Release() }
 	if renderer.pipeline_composite_state != nil { renderer.pipeline_composite_state->Release() }
-	if renderer.pixel_color != nil { renderer.pixel_color->Release() }
-	if renderer.pixel_history != nil { renderer.pixel_history->Release() }
-	if renderer.pixel_rtv_heap != nil { renderer.pixel_rtv_heap->Release() }
+	if renderer.pixel_art.scene_color != nil { renderer.pixel_art.scene_color->Release() }
+	if renderer.pixel_art.history_color != nil { renderer.pixel_art.history_color->Release() }
+	if renderer.pixel_art.rtv_heap != nil { renderer.pixel_art.rtv_heap->Release() }
 	if renderer.pipeline_2d_state != nil { renderer.pipeline_2d_state->Release() }
 	if renderer.root_signature != nil { renderer.root_signature->Release() }
 	if renderer.command_list != nil { renderer.command_list->Release() }
@@ -466,7 +449,7 @@ destroy::proc(renderer: ^Renderer){
 		if frame.command_allocator != nil { frame.command_allocator->Release() }
 	}
 	if renderer.rtv_heap != nil { renderer.rtv_heap->Release() }
-	if renderer.dsv_heap != nil { renderer.dsv_heap->Release() }
+	if renderer.pixel_art.dsv_heap != nil { renderer.pixel_art.dsv_heap->Release() }
 	if renderer.srv_heap != nil { renderer.srv_heap->Release() }
 	if renderer.fence != nil { renderer.fence->Release() }
 	if renderer.fence_event != nil { win.CloseHandle(renderer.fence_event) }
