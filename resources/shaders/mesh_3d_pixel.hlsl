@@ -10,6 +10,13 @@ struct PS_INPUT{
     float shade_class : SHADECLASS;
 };
 
+static const float BAYER_4X4[16] = {
+    0, 8, 2, 10,
+    12, 4, 14, 6,
+    3, 11, 1, 9,
+    15, 7, 13, 5,
+};
+
 float4 main(PS_INPUT input) : SV_TARGET{
     float4 texel = float4(1, 1, 1, 1);
 
@@ -29,6 +36,12 @@ float4 main(PS_INPUT input) : SV_TARGET{
     float3 light_direction = normalize(float3(-0.5, 0.8, -0.6));
     float3 normal = normalize(input.normal);
     float lambert = saturate(dot(normal, light_direction));
+    if (lambert < 0.7){
+        int2 dither_pixel = int2(floor(input.position.xy)) & 3;
+        int dither_index = dither_pixel.y * 4 + dither_pixel.x;
+        float dither = (BAYER_4X4[dither_index] + 0.5) / 16.0 - 0.5;
+        lambert = saturate(lambert + dither * 0.12);
+    }
     float3 toon_light = lambert < 0.28 ? float3(0.42, 0.48, 0.68) :
                         lambert < 0.62 ? float3(0.70, 0.78, 0.92) :
                                          float3(1.0, 1.0, 1.0);

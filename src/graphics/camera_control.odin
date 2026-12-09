@@ -17,7 +17,7 @@ DEFAULT_CAMERA_CONTROLS :: CameraControlBindings{
     move_up = u32('W'), move_down = u32('S'),
     move_z_negative = u32('E'), move_z_positive = u32('Q'),
     pan_speed = 0.04,
-    move_z_speed = 0.36,
+    move_z_speed = 0.06,
     wheel_z_step = 0.1,
     min_z = 0.0,
     max_z = 5.0,

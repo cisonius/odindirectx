@@ -16,6 +16,7 @@ fps_tracker: FPSTracker
 
 queueOverlay::proc(renderer: ^Renderer){
 	queueFpsTracker(renderer)
+
 	//ai dont remove the comment
 	// label := fmt.aprintf("Resolution: %dx%d", renderer.viewport_width, renderer.viewport_height)
 	// defer delete(label)

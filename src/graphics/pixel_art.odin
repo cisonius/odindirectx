@@ -70,7 +70,7 @@ bindPixelArtCompositeInputs::proc(renderer: ^Renderer){
 	renderer.command_list->SetGraphicsRootDescriptorTable(2, history_handle)
 
 	temporal_settings := [2]f32{PIXEL_HISTORY_WEIGHT, history_valid}
-	renderer.command_list->SetGraphicsRoot32BitConstants(0, 2, &temporal_settings[0], 0)
+	renderer.command_list->SetGraphicsRoot32BitConstants(0, u32(len(temporal_settings)), &temporal_settings[0], 0)
 }
 
 drawFullscreenTriangle::proc(renderer: ^Renderer){
