@@ -50,12 +50,10 @@ setTitleBarColor::proc(hwnd: win.HWND, color: i32){
         caption_color = 0x00000000
         text_color = 0x00FFFFFF
     }
-
     // DWMWA_CAPTION_COLOR = 35, DWMWA_TEXT_COLOR = 36.
-    hr := DwmSetWindowAttribute(hwnd, 35, rawptr(&caption_color), u32(size_of(caption_color)))
-    assert(hr >= 0, "Failed to set title bar color")
-    hr = DwmSetWindowAttribute(hwnd, 36, rawptr(&text_color), u32(size_of(text_color)))
-    assert(hr >= 0, "Failed to set title bar text color")
+    DwmSetWindowAttribute(hwnd, 35, rawptr(&caption_color), u32(size_of(caption_color)))
+    DwmSetWindowAttribute(hwnd, 36, rawptr(&text_color), u32(size_of(text_color)))
+
 }
 
 toggleFullscreen::proc(hwnd: win.HWND, state: ^AppState){

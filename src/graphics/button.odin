@@ -7,11 +7,11 @@ Button::struct{
     callback: proc(game_state: ^game.GameState)
 }
 
-Button_Input_State::struct{
+ButtonInputState::struct{
     pressed_button: int,
 }
 
-handleButtonInput::proc(buttons: []Button, input: ^Button_Input_State, game_state: ^game.GameState, viewport_width, viewport_height: u32){
+handleButtonInput::proc(buttons: []Button, input: ^ButtonInputState, game_state: ^game.GameState, viewport_width, viewport_height: u32){
     if viewport_width == 0 || viewport_height == 0{
         return
     }

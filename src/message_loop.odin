@@ -10,7 +10,7 @@ AppState::struct{
     renderer: ^gx.Renderer,
     meshes:   []gx.MeshInstance,
     buttons:  []gx.Button,
-    button_input: gx.Button_Input_State,
+    button_input: gx.ButtonInputState,
     loading: bool,
     fullscreen: bool,
     windowed_style: win.LONG_PTR,
