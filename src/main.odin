@@ -25,40 +25,47 @@ main::proc(){
         renderer = &renderer,
         loading = true,
     }
-    win.SetWindowLongPtrW(hwnd, win.GWLP_USERDATA, win.LONG_PTR(uintptr(&state)))
-    win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
-    win.UpdateWindow(hwnd)
-    toggleFullscreen(hwnd, &state)
+    loadingScreen(hwnd, &state, &renderer)
 
-    gx.queueSimpleText(&renderer, "Loading...", 40, 40, 32)
-    gx.beginFrame(&renderer)
-    gx.flushRectangleBatch(&renderer)
-    gx.endFrame(&renderer)
+    acheron_meshes := gx.loadGLBMeshes(&renderer, "resources/models/acheron.glb", pumpWindowMessages)
 
-    acheron_meshes, load_running := gx.loadGLBMeshes(&renderer, "resources/models/acheron.glb", pumpWindowMessages)
-
-    if !load_running {
-        for &mesh_instance in acheron_meshes {
-            gx.destroyMesh(&mesh_instance.mesh)
-            gx.releaseTexture(&renderer, &mesh_instance.texture)
-        }
-        delete(acheron_meshes)
-        return
-    }
-
-    state.meshes = acheron_meshes[:]
-    for &instance in state.meshes{
+    for &instance in acheron_meshes {
         instance.transform = linalg.matrix4_translate(linalg.Vector3f32{0, -1, 0})
     }
 
+    baltimore := gx.makeImage(&renderer, "BALTIMORE_PNG")
+    baltimore.transform = linalg.matrix4_translate(linalg.Vector3f32{0, 0, 0})
+
+    baltimore_mesh_group := [1]gx.MeshInstance{baltimore}
+
+    scene_objects := make([dynamic]gx.MeshObject)
+    append(&scene_objects, gx.MeshObject{name = "Acheron", meshes = acheron_meshes[:]})
+    append(&scene_objects, gx.MeshObject{name = "Baltimore image", meshes = baltimore_mesh_group[:]})
+    state.objects = scene_objects[:]
+
     defer{
-        for &instance in state.meshes {
-            gx.destroyMesh(&instance.mesh)
-            gx.releaseTexture(&renderer, &instance.texture)
+        for &object in scene_objects{
+            for &instance in object.meshes{
+                gx.destroyMesh(&instance.mesh)
+                gx.releaseTexture(&renderer, &instance.texture)
+            }
         }
+        delete(scene_objects)
         delete(acheron_meshes)
     }
 
     state.loading = false
     runMessageLoop(&state)
+}
+
+loadingScreen::proc(hwnd: win.HWND, state: ^AppState, renderer: ^gx.Renderer){
+    win.SetWindowLongPtrW(hwnd, win.GWLP_USERDATA, win.LONG_PTR(uintptr(state)))
+    win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
+    win.UpdateWindow(hwnd)
+    toggleFullscreen(hwnd, state)
+
+    gx.queueSimpleText(renderer, "Loading...", 40, 40, 32)
+    gx.beginFrame(renderer)
+    gx.flushRectangleBatch(renderer)
+    gx.endFrame(renderer)
 }

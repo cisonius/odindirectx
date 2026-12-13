@@ -42,6 +42,21 @@ createMesh::proc(renderer: ^Renderer, vertices: []Vertex, indices: []u32 = nil, 
 	return mesh, true
 }
 
+makeImage::proc(renderer: ^Renderer, resource_name: string) -> MeshInstance {
+	texture := loadPng(renderer, resource_name)
+	width := f32(texture.width) / f32(texture.height)
+	vertices := [4]Vertex{
+		{{-width/2, -0.5, 0}, {1, 1, 1, 1}, {0, 1}, 1, {0, 0, -1}},
+		{{-width/2,  0.5, 0}, {1, 1, 1, 1}, {0, 0}, 1, {0, 0, -1}},
+		{{ width/2,  0.5, 0}, {1, 1, 1, 1}, {1, 0}, 1, {0, 0, -1}},
+		{{ width/2, -0.5, 0}, {1, 1, 1, 1}, {1, 1}, 1, {0, 0, -1}},
+	}
+	indices := [6]u32{0, 1, 2, 0, 2, 3}
+	mesh, ok := createMesh(renderer, vertices[:], indices[:])
+	assert(ok, "Failed to create image mesh")
+	return MeshInstance{mesh = mesh, transform = linalg.MATRIX4F32_IDENTITY, texture = texture}
+}
+
 createUploadBuffer::proc(renderer: ^Renderer, source: rawptr, byte_count: u32) -> ^D3D12.IResource{
 	heap_properties := D3D12.HEAP_PROPERTIES{
 		Type = .UPLOAD,

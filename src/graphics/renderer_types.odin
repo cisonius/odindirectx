@@ -39,6 +39,11 @@ MeshInstance::struct{
 	shade_class: f32,
 }
 
+MeshObject::struct{
+	name: string,
+	meshes: []MeshInstance,
+}
+
 Texture::struct{
     resource: ^D3D12.IResource,
     srv_gpu_handle: D3D12.GPU_DESCRIPTOR_HANDLE,

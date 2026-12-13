@@ -3,10 +3,12 @@ package graphics
 import win "core:sys/windows"
 import D3D12 "vendor:directx/d3d12"
 
-renderPixelArtScene::proc(renderer: ^Renderer, meshes: []MeshInstance){
+renderPixelArtScene::proc(renderer: ^Renderer, objects: []MeshObject){
 	view_projection := makeViewProjection(renderer)
 	beginPixelArtScenePass(renderer)
-	drawMeshInstances(renderer, meshes, view_projection)
+	for object in objects {
+		drawMeshInstances(renderer, object.meshes, view_projection)
+	}
 	finishPixelArtScenePass(renderer)
 }
 

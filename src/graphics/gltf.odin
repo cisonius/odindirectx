@@ -5,16 +5,14 @@ import strings "core:strings"
 import cgltf "vendor:cgltf"
 import imgs "../images"
 
-loadGLBMeshes::proc(renderer: ^Renderer, path: cstring, pump_messages: proc() -> bool = nil) -> (instances: [dynamic]MeshInstance, running: bool){
+loadGLBMeshes::proc(renderer: ^Renderer, path: cstring, pump_messages: proc() = nil) -> (mesh_instances: [dynamic]MeshInstance){
     gltf := parseAndLoadGLTF(path)
     defer cgltf.free(gltf)
 
-    running = true
-
     for gltf_mesh in gltf.meshes{
         for &primitive in gltf_mesh.primitives{
-            if pump_messages != nil && !pump_messages() {
-                return instances, false
+            if pump_messages != nil {
+                pump_messages()
             }
             if primitive.type != .triangles{
                 continue
@@ -26,11 +24,11 @@ loadGLBMeshes::proc(renderer: ^Renderer, path: cstring, pump_messages: proc() ->
                 continue
             }
 
-            append(&instances, buildMeshInstance(renderer, &primitive))
+            append(&mesh_instances, buildMeshInstance(renderer, &primitive))
         }
     }
 
-    return instances, running
+    return mesh_instances
 }
 
 parseAndLoadGLTF::proc(path: cstring) -> ^cgltf.data{
