@@ -16,6 +16,7 @@ fps_tracker: FPSTracker
 
 queueOverlay::proc(renderer: ^Renderer){
 	queueFpsTracker(renderer)
+	queueImageOverlay(renderer)
 
 	//ai dont remove the comment
 	// label := fmt.aprintf("Resolution: %dx%d", renderer.viewport_width, renderer.viewport_height)
@@ -28,23 +29,20 @@ queueOverlay::proc(renderer: ^Renderer){
 	// queueGLTFImportAudit(renderer)
 }
 
-// drawOverlay draws registered images and queued text and rectangles.
+// drawOverlay draws images, text, and rectangles queued for this frame.
 drawOverlay::proc(renderer: ^Renderer){
 	renderer.command_list->SetPipelineState(renderer.pipeline_2d_state)
 	setupFrameViewport(renderer)
 	renderer.command_list->SetGraphicsRootDescriptorTable(1, renderer.null_srv_gpu_handle)
-	for overlay in renderer.image_overlays {
-		queueTexturedRect(renderer, overlay.texture, overlay.rect)
-	}
 	flushRectangleBatch(renderer)
 }
 
-// addImageOverlay registers an image texture to draw in every overlay pass.
-addImageOverlay::proc(renderer: ^Renderer, image: ^MeshInstance, rect: Rect2D){
-	if image.texture.resource == nil {
-		return
+queueImageOverlay::proc(renderer: ^Renderer){
+	for overlay in renderer.image_overlays {
+		if overlay.image != nil && overlay.image.texture.resource != nil {
+			queueTexturedRect(renderer, overlay.image.texture, overlay.rect)
+		}
 	}
-	append(&renderer.image_overlays, ImageOverlay{texture = image.texture, rect = rect})
 }
 
 queueFpsTracker::proc(renderer: ^Renderer){

@@ -40,7 +40,7 @@ MeshInstance::struct{
 }
 
 ImageOverlay::struct{
-	texture: Texture,
+	image: ^MeshInstance,
 	rect: Rect2D,
 }
 

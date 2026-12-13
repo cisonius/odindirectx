@@ -27,7 +27,7 @@ main::proc(){
     }
     loadingScreen(hwnd, &state, &renderer)
 
-    acheron_meshes := gx.loadGLBMeshes(&renderer, "resources/models/acheron.glb", pumpWindowMessages)
+    acheron_meshes := gx.loadGLBMeshesWithWindowMsgPump(&renderer, "resources/models/acheron.glb", pumpWindowMessages)
 
     for &instance in acheron_meshes {
         instance.transform = linalg.matrix4_translate(linalg.Vector3f32{0, -1, 0})
@@ -39,7 +39,10 @@ main::proc(){
     baltimore_mesh_group := [1]gx.MeshInstance{baltimore}
     baltimore_overlay_width := f32(240)
     baltimore_overlay_height := baltimore_overlay_width * f32(baltimore.texture.height) / f32(baltimore.texture.width)
-    gx.addImageOverlay(&renderer, &baltimore_mesh_group[0], gx.Rect2D{x = 40, y = 80, width = baltimore_overlay_width, height = baltimore_overlay_height})
+    append(&renderer.image_overlays, gx.ImageOverlay{
+        image = &baltimore_mesh_group[0],
+        rect = {x = 40, y = 80, width = baltimore_overlay_width, height = baltimore_overlay_height},
+    })
 
     scene_objects := make([dynamic]gx.MeshObject)
     append(&scene_objects, gx.MeshObject{name = "Acheron", meshes = acheron_meshes[:]})
