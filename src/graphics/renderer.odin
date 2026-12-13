@@ -42,6 +42,7 @@ Renderer::struct{
 	pixel_art: PixelArtTargets,
 
 	rectangle_batch: RectangleBatch,
+	image_overlays: [dynamic]ImageOverlay,
 	simple_text_font_handle: win.HANDLE,
 	simple_text_cache: [dynamic]SimpleTextCacheEntry,
 	frame_index: u64,
@@ -421,6 +422,7 @@ resize::proc(renderer: ^Renderer, width, height: u32){
     createPixelArtTarget(renderer)
 }
 
+// destroy releases renderer resources. Call it after the last draw.
 destroy::proc(renderer: ^Renderer){
 	if renderer.command_queue != nil && renderer.fence != nil {
 		wait_for_gpu(renderer)
@@ -430,6 +432,7 @@ destroy::proc(renderer: ^Renderer){
 		delete(entry.text)
 	}
 	delete(renderer.simple_text_cache)
+	delete(renderer.image_overlays)
 	destroyGLTFImportAudit(renderer)
 	delete(renderer.free_srv_descriptors)
 	if renderer.rectangle_batch.upload_buffer != nil { renderer.rectangle_batch.upload_buffer->Release() }

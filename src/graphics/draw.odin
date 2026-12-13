@@ -2,6 +2,7 @@ package graphics
 
 import linalg "core:math/linalg"
 
+// draw renders one frame of scene objects and the registered overlay.
 draw::proc(renderer: ^Renderer, objects: []MeshObject){
 	renderer.frame_index += 1
 	updateSceneAnimation(renderer, objects)

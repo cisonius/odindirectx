@@ -39,6 +39,11 @@ MeshInstance::struct{
 	shade_class: f32,
 }
 
+ImageOverlay::struct{
+	texture: Texture,
+	rect: Rect2D,
+}
+
 MeshObject::struct{
 	name: string,
 	meshes: []MeshInstance,

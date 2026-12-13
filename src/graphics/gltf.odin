@@ -5,6 +5,7 @@ import strings "core:strings"
 import cgltf "vendor:cgltf"
 import imgs "../images"
 
+// loadGLBMeshes creates mesh instances for the visible triangle primitives in a GLB.
 loadGLBMeshes::proc(renderer: ^Renderer, path: cstring, pump_messages: proc() = nil) -> (mesh_instances: [dynamic]MeshInstance){
     gltf := parseAndLoadGLTF(path)
     defer cgltf.free(gltf)

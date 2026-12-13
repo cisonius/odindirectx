@@ -34,9 +34,12 @@ main::proc(){
     }
 
     baltimore := gx.makeImage(&renderer, "BALTIMORE_PNG")
-    baltimore.transform = linalg.matrix4_translate(linalg.Vector3f32{0, 0, 0})
+    baltimore.transform = linalg.matrix4_translate(linalg.Vector3f32{-2, 0, 0})
 
     baltimore_mesh_group := [1]gx.MeshInstance{baltimore}
+    baltimore_overlay_width := f32(240)
+    baltimore_overlay_height := baltimore_overlay_width * f32(baltimore.texture.height) / f32(baltimore.texture.width)
+    gx.addImageOverlay(&renderer, &baltimore_mesh_group[0], gx.Rect2D{x = 40, y = 80, width = baltimore_overlay_width, height = baltimore_overlay_height})
 
     scene_objects := make([dynamic]gx.MeshObject)
     append(&scene_objects, gx.MeshObject{name = "Acheron", meshes = acheron_meshes[:]})

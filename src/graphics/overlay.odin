@@ -28,11 +28,23 @@ queueOverlay::proc(renderer: ^Renderer){
 	// queueGLTFImportAudit(renderer)
 }
 
+// drawOverlay draws registered images and queued text and rectangles.
 drawOverlay::proc(renderer: ^Renderer){
 	renderer.command_list->SetPipelineState(renderer.pipeline_2d_state)
 	setupFrameViewport(renderer)
 	renderer.command_list->SetGraphicsRootDescriptorTable(1, renderer.null_srv_gpu_handle)
+	for overlay in renderer.image_overlays {
+		queueTexturedRect(renderer, overlay.texture, overlay.rect)
+	}
 	flushRectangleBatch(renderer)
+}
+
+// addImageOverlay registers an image texture to draw in every overlay pass.
+addImageOverlay::proc(renderer: ^Renderer, image: ^MeshInstance, rect: Rect2D){
+	if image.texture.resource == nil {
+		return
+	}
+	append(&renderer.image_overlays, ImageOverlay{texture = image.texture, rect = rect})
 }
 
 queueFpsTracker::proc(renderer: ^Renderer){

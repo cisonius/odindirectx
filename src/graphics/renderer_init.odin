@@ -132,6 +132,7 @@ STATIC_POINT_CLAMP_SAMPLER::D3D12.STATIC_SAMPLER_DESC{
 	ShaderVisibility = .PIXEL,
 }
 
+// init creates the renderer and its Direct3D resources for a window.
 init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
 	renderer: Renderer
 	renderer.viewport_width = width

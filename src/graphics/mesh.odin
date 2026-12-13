@@ -42,6 +42,7 @@ createMesh::proc(renderer: ^Renderer, vertices: []Vertex, indices: []u32 = nil, 
 	return mesh, true
 }
 
+// makeImage loads an embedded PNG and creates an aspect-correct textured plane.
 makeImage::proc(renderer: ^Renderer, resource_name: string) -> MeshInstance {
 	texture := loadPng(renderer, resource_name)
 	width := f32(texture.width) / f32(texture.height)
