@@ -3,8 +3,8 @@ package game
 import "core:slice"
 
 sortActionBar::proc(bar: ^[dynamic]ActionEntry){
-    slice.sort_by(bar^[:], proc(a, b: ActionEntry) -> bool {
-        if a.av_to_act == b.av_to_act {
+    slice.sort_by(bar^[:], proc(a, b: ActionEntry) -> bool{
+        if a.av_to_act == b.av_to_act{
             return !a.is_enemy && b.is_enemy
         }
         return a.av_to_act < b.av_to_act
@@ -26,7 +26,7 @@ advanceToNextAction::proc(){
     updateTeamAV(&global_state.enemy_team,  true,  acting, elapsed_av)
 
     for &entry in bar^ {
-        if entry.character_id == acting.character_id && entry.is_enemy == acting.is_enemy {
+        if entry.character_id == acting.character_id && entry.is_enemy == acting.is_enemy{
             entry.av_to_act = BASE_ACTION_VALUE / get_character_spd(entry.character_id, entry.is_enemy)
         } else {
             entry.av_to_act = max(0, entry.av_to_act - elapsed_av)
@@ -36,13 +36,13 @@ advanceToNextAction::proc(){
     sortActionBar(bar)
 }
 
-updateTeamAV::proc(team: ^Team, is_enemy_team: bool, acting: ActionEntry, elapsed_av: f32) {
-    for &c in team.members {
+updateTeamAV::proc(team: ^Team, is_enemy_team: bool, acting: ActionEntry, elapsed_av: f32){
+    for &c in team.members{
         if c.hp <= 0 do continue
         is_actor := acting.is_enemy == is_enemy_team && c.id == acting.character_id
-        if is_actor {
+        if is_actor{
             c.av_to_act = BASE_ACTION_VALUE / c.spd
-        } else {
+        } else{
             c.av_to_act = max(0, c.av_to_act - elapsed_av)
         }
     }
@@ -50,7 +50,7 @@ updateTeamAV::proc(team: ^Team, is_enemy_team: bool, acting: ActionEntry, elapse
 
 get_character_spd::proc(id: i16, is_enemy: bool) -> f32{
     team := is_enemy ? &global_state.enemy_team : &global_state.player_team
-    for c in team.members {
+    for c in team.members{
         if c.id == id do return c.spd
     }
     return STANDARD_SPD
