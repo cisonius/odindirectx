@@ -187,11 +187,11 @@ createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height:
     assert(hr >= 0, "Failed to map DX12 texture upload buffer")
 
     upload_bytes := ([^]u8)(mapped)[:int(upload_size)]
-    for mip_index in 0..<len(mip_levels) {
+    for mip_index in 0..<len(mip_levels){
         level := mip_levels[mip_index]
         source_bytes := ([^]u8)(raw_data(level.pixels))[:len(level.pixels) * 4]
         row_bytes := int(row_sizes[mip_index])
-        for row in 0..<int(row_counts[mip_index]) {
+        for row in 0..<int(row_counts[mip_index]){
             source_offset := row * int(level.width) * 4
             upload_offset := int(layouts[mip_index].Offset) + row * int(layouts[mip_index].Footprint.RowPitch)
             copy(upload_bytes[upload_offset:upload_offset + row_bytes], source_bytes[source_offset:source_offset + row_bytes])
@@ -207,7 +207,7 @@ createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height:
     hr = renderer.command_list->Reset(allocator, nil)
     assert(hr >= 0, "Failed to reset DX12 command list for texture upload")
 
-    for mip_index in 0..<len(mip_levels) {
+    for mip_index in 0..<len(mip_levels){
         destination := D3D12.TEXTURE_COPY_LOCATION{pResource = texture, Type = .SUBRESOURCE_INDEX, SubresourceIndex = u32(mip_index)}
         source := D3D12.TEXTURE_COPY_LOCATION{pResource = upload_buffer, Type = .PLACED_FOOTPRINT, PlacedFootprint = layouts[mip_index]}
         renderer.command_list->CopyTextureRegion(&destination, 0, 0, 0, &source, nil)
