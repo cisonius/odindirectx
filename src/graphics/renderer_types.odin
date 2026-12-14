@@ -54,6 +54,7 @@ Texture::struct{
     srv_gpu_handle: D3D12.GPU_DESCRIPTOR_HANDLE,
     srv_descriptor_index: u32,
     width, height: u32,
+    mip_levels: u16,
 }
 
 SimpleTextCacheEntry::struct{

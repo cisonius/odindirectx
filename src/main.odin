@@ -3,6 +3,7 @@ package main
 import win "core:sys/windows"
 import gx "graphics"
 import linalg "core:math/linalg"
+import game "game"
 
 TITLE :: "Odin DirectX Engine"
 WIDTH :: 1920
@@ -20,6 +21,9 @@ main::proc(){
     renderer := gx.init(hwnd, u32(window_width), u32(window_height))
     defer gx.destroy(&renderer)
 
+    game.init()
+    defer game.shutdown()
+
     state := AppState{
         hwnd = hwnd,
         renderer = &renderer,
@@ -27,11 +31,11 @@ main::proc(){
     }
     loadingScreen(hwnd, &state, &renderer)
 
-    acheron_meshes := gx.loadGLBMeshesWithWindowMsgPump(&renderer, "resources/models/acheron.glb", pumpWindowMessages)
+    // acheron_meshes := gx.loadGLBMeshesWithWindowMsgPump(&renderer, "resources/models/acheron.glb", pumpWindowMessages)
 
-    for &instance in acheron_meshes {
-        instance.transform = linalg.matrix4_translate(linalg.Vector3f32{0, -1, 0})
-    }
+    // for &instance in acheron_meshes {
+    //     instance.transform = linalg.matrix4_translate(linalg.Vector3f32{0, -1, 0})
+    // }
 
     baltimore := gx.makeImage(&renderer, "BALTIMORE_PNG")
     baltimore.transform = linalg.matrix4_translate(linalg.Vector3f32{-2, 0, 0})
@@ -45,7 +49,7 @@ main::proc(){
     })
 
     scene_objects := make([dynamic]gx.MeshObject)
-    append(&scene_objects, gx.MeshObject{name = "Acheron", meshes = acheron_meshes[:]})
+    //append(&scene_objects, gx.MeshObject{name = "Acheron", meshes = acheron_meshes[:]})
     append(&scene_objects, gx.MeshObject{name = "Baltimore image", meshes = baltimore_mesh_group[:]})
     state.objects = scene_objects[:]
 
@@ -57,7 +61,7 @@ main::proc(){
             }
         }
         delete(scene_objects)
-        delete(acheron_meshes)
+        //delete(acheron_meshes)
     }
 
     state.loading = false

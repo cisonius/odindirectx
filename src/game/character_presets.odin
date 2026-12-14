@@ -14,7 +14,8 @@ VAMPIRE_HEALER :: Character{
     atk = 100,
     spd = STANDARD_SPD,
     av_to_act = UNINITIALIZED,
-    id = UNINITIALIZED
+    id = UNINITIALIZED,
+    character_id = 0
 }
 
 PALADIN_HEALER :: Character{
@@ -23,5 +24,6 @@ PALADIN_HEALER :: Character{
     atk = 400,
     spd = STANDARD_SPD,
     av_to_act = UNINITIALIZED,
-    id = UNINITIALIZED
+    id = UNINITIALIZED,
+    character_id = 1
 }

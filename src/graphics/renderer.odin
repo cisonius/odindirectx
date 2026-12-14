@@ -43,6 +43,7 @@ Renderer::struct{
 
 	rectangle_batch: RectangleBatch,
 	image_overlays: [dynamic]ImageOverlay,
+	character_icons: [dynamic]Texture,
 	simple_text_font_handle: win.HANDLE,
 	simple_text_cache: [dynamic]SimpleTextCacheEntry,
 	frame_index: u64,
@@ -73,21 +74,58 @@ allocateSRV::proc(renderer: ^Renderer, cpu: ^D3D12.CPU_DESCRIPTOR_HANDLE, gpu: ^
     gpu.ptr += offset
 }
 
-loadPng::proc(renderer: ^Renderer, resource_name: string) -> Texture{
+loadPng::proc(renderer: ^Renderer, resource_name: string, generate_mipmaps: bool = false) -> Texture{
     image := imgs.load_image_png(resource_name)
     defer imgs.destroy_image_data(&image)
 
-    return createTextureFromRGBA(
-        renderer,
-        image.pixels,
-        u32(image.width),
-        u32(image.height),
-    )
+    return createTextureFromRGBA(renderer, image.pixels, u32(image.width), u32(image.height), generate_mipmaps)
 }
 
-createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height: u32) -> Texture{
+TextureMipLevel::struct{
+    pixels: [][4]u8,
+    width, height: u32,
+}
+
+createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height: u32, generate_mipmaps: bool = false) -> Texture{
     assert(width > 0 && height > 0, "DX12 texture dimensions must be positive")
     assert(len(pixels) == int(width) * int(height), "DX12 texture pixel count does not match dimensions")
+
+    mip_levels := make([dynamic]TextureMipLevel)
+    append(&mip_levels, TextureMipLevel{pixels = pixels, width = width, height = height})
+    defer{
+        for level in mip_levels[1:]{
+            delete(level.pixels)
+        }
+        delete(mip_levels)
+    }
+    if generate_mipmaps{
+        for mip_levels[len(mip_levels)-1].width > 1 || mip_levels[len(mip_levels)-1].height > 1{
+            previous := mip_levels[len(mip_levels)-1]
+            next_width := max(1, previous.width / 2)
+            next_height := max(1, previous.height / 2)
+            next_pixels := make([][4]u8, int(next_width * next_height))
+            for y in 0..<next_height{
+                for x in 0..<next_width{
+                    sums := [4]u32{}
+                    samples: u32 = 0
+                    for oy in 0..<2 {
+                        for ox in 0..<2{
+                            source_x := x * 2 + u32(ox)
+                            source_y := y * 2 + u32(oy)
+                            if source_x >= previous.width || source_y >= previous.height do continue
+                            color := previous.pixels[int(source_y * previous.width + source_x)]
+                            for channel in 0..<4 { sums[channel] += u32(color[channel]) }
+                            samples += 1
+                        }
+                    }
+                    color: [4]u8
+                    for channel in 0..<4 { color[channel] = u8(sums[channel] / samples) }
+                    next_pixels[int(y * next_width + x)] = color
+                }
+            }
+            append(&mip_levels, TextureMipLevel{pixels = next_pixels, width = next_width, height = next_height})
+        }
+    }
 
     texture_desc := D3D12.RESOURCE_DESC{
         Dimension        = .TEXTURE2D,
@@ -95,7 +133,7 @@ createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height:
         Width            = u64(width),
         Height           = height,
         DepthOrArraySize = 1,
-        MipLevels        = 1,
+        MipLevels        = u16(len(mip_levels)),
         Format           = .R8G8B8A8_UNORM,
         SampleDesc       = {Count = 1, Quality = 0},
         Layout           = .UNKNOWN,
@@ -112,11 +150,14 @@ createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height:
     hr := renderer.device->CreateCommittedResource(&default_heap, {}, &texture_desc, {.COPY_DEST}, nil, D3D12.IResource_UUID, transmute(^rawptr)(&texture))
     assert(hr >= 0, "Failed to create DX12 texture")
 
-    footprint: D3D12.PLACED_SUBRESOURCE_FOOTPRINT
-    row_count: u32
-    row_size: u64
+    layouts := make([]D3D12.PLACED_SUBRESOURCE_FOOTPRINT, len(mip_levels))
+    defer delete(layouts)
+    row_counts := make([]u32, len(mip_levels))
+    defer delete(row_counts)
+    row_sizes := make([]u64, len(mip_levels))
+    defer delete(row_sizes)
     upload_size: u64
-    renderer.device->GetCopyableFootprints(&texture_desc, 0, 1, 0, &footprint, &row_count, &row_size, &upload_size)
+    renderer.device->GetCopyableFootprints(&texture_desc, 0, u32(len(mip_levels)), 0, &layouts[0], &row_counts[0], &row_sizes[0], &upload_size)
 
     upload_heap := D3D12.HEAP_PROPERTIES{
         Type             = .UPLOAD,
@@ -146,13 +187,15 @@ createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height:
     assert(hr >= 0, "Failed to map DX12 texture upload buffer")
 
     upload_bytes := ([^]u8)(mapped)[:int(upload_size)]
-    source_bytes := ([^]u8)(raw_data(pixels))[:len(pixels) * 4]
-    row_bytes := int(width) * 4
-
-    for row in 0..<int(row_count){
-        source_offset := row * row_bytes
-        upload_offset := int(footprint.Offset) + row * int(footprint.Footprint.RowPitch)
-        copy(upload_bytes[upload_offset:upload_offset + row_bytes], source_bytes[source_offset:source_offset + row_bytes])
+    for mip_index in 0..<len(mip_levels) {
+        level := mip_levels[mip_index]
+        source_bytes := ([^]u8)(raw_data(level.pixels))[:len(level.pixels) * 4]
+        row_bytes := int(row_sizes[mip_index])
+        for row in 0..<int(row_counts[mip_index]) {
+            source_offset := row * int(level.width) * 4
+            upload_offset := int(layouts[mip_index].Offset) + row * int(layouts[mip_index].Footprint.RowPitch)
+            copy(upload_bytes[upload_offset:upload_offset + row_bytes], source_bytes[source_offset:source_offset + row_bytes])
+        }
     }
     upload_buffer->Unmap(0, nil)
 
@@ -164,17 +207,11 @@ createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height:
     hr = renderer.command_list->Reset(allocator, nil)
     assert(hr >= 0, "Failed to reset DX12 command list for texture upload")
 
-    destination := D3D12.TEXTURE_COPY_LOCATION{
-        pResource = texture,
-        Type = .SUBRESOURCE_INDEX,
-        SubresourceIndex = 0,
+    for mip_index in 0..<len(mip_levels) {
+        destination := D3D12.TEXTURE_COPY_LOCATION{pResource = texture, Type = .SUBRESOURCE_INDEX, SubresourceIndex = u32(mip_index)}
+        source := D3D12.TEXTURE_COPY_LOCATION{pResource = upload_buffer, Type = .PLACED_FOOTPRINT, PlacedFootprint = layouts[mip_index]}
+        renderer.command_list->CopyTextureRegion(&destination, 0, 0, 0, &source, nil)
     }
-    source := D3D12.TEXTURE_COPY_LOCATION{
-        pResource = upload_buffer,
-        Type = .PLACED_FOOTPRINT,
-        PlacedFootprint = footprint,
-    }
-    renderer.command_list->CopyTextureRegion(&destination, 0, 0, 0, &source, nil)
 
     to_shader_resource := D3D12.RESOURCE_BARRIER{
         Type = .TRANSITION,
@@ -211,7 +248,7 @@ createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height:
         Shader4ComponentMapping = D3D12.ENCODE_SHADER_4_COMPONENT_MAPPING(0, 1, 2, 3),
         Texture2D = {
             MostDetailedMip = 0,
-            MipLevels = 1,
+            MipLevels = u32(len(mip_levels)),
             PlaneSlice = 0,
             ResourceMinLODClamp = 0,
         },
@@ -224,6 +261,7 @@ createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height:
         srv_descriptor_index = descriptor_index,
         width = width,
         height = height,
+        mip_levels = u16(len(mip_levels)),
     }
 }
 
@@ -433,6 +471,10 @@ destroy::proc(renderer: ^Renderer){
 	}
 	delete(renderer.simple_text_cache)
 	delete(renderer.image_overlays)
+	for &icon in renderer.character_icons{
+		releaseTexture(renderer, &icon)
+	}
+	delete(renderer.character_icons)
 	destroyGLTFImportAudit(renderer)
 	delete(renderer.free_srv_descriptors)
 	if renderer.rectangle_batch.upload_buffer != nil { renderer.rectangle_batch.upload_buffer->Release() }

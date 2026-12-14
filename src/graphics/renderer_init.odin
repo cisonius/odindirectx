@@ -132,6 +132,22 @@ STATIC_POINT_CLAMP_SAMPLER::D3D12.STATIC_SAMPLER_DESC{
 	ShaderVisibility = .PIXEL,
 }
 
+STATIC_LINEAR_CLAMP_SAMPLER::D3D12.STATIC_SAMPLER_DESC{
+	Filter           = .MIN_MAG_MIP_LINEAR,
+	AddressU         = .CLAMP,
+	AddressV         = .CLAMP,
+	AddressW         = .CLAMP,
+	MipLODBias       = 0,
+	MaxAnisotropy    = 1,
+	ComparisonFunc   = .NEVER,
+	BorderColor      = .TRANSPARENT_BLACK,
+	MinLOD           = 0,
+	MaxLOD           = 3.402823e+38,
+	ShaderRegister   = 1, // s1
+	RegisterSpace    = 0,
+	ShaderVisibility = .PIXEL,
+}
+
 // init creates the renderer and its Direct3D resources for a window.
 init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
 	renderer: Renderer
@@ -152,6 +168,8 @@ init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
 	createPixelArtTarget(&renderer)
 	createCompositePipelineState(&renderer)
 	renderer.simple_text_font_handle = loadSimpleTextFont()
+
+	append(&renderer.character_icons, loadPng(&renderer, "VAMPIRE_HEALER_PNG", true)) //TODO: shouldn't stay here long term
 
 	return renderer
 }
@@ -285,13 +303,13 @@ createRootSignature::proc(renderer: ^Renderer){
 		},
 	}
 
-	sampler := STATIC_POINT_CLAMP_SAMPLER
+	samplers := [2]D3D12.STATIC_SAMPLER_DESC{STATIC_POINT_CLAMP_SAMPLER, STATIC_LINEAR_CLAMP_SAMPLER}
 
 	desc := D3D12.ROOT_SIGNATURE_DESC{
 		NumParameters     = u32(len(parameters)),
 		pParameters       = &parameters[0],
-		NumStaticSamplers = 1,
-		pStaticSamplers   = &sampler,
+		NumStaticSamplers = u32(len(samplers)),
+		pStaticSamplers   = &samplers[0],
 		Flags             = {.ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT},
 	}
 
