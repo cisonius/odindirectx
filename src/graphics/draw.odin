@@ -7,6 +7,7 @@ draw::proc(renderer: ^Renderer, objects: []MeshObject){
 	renderer.frame_index += 1
 	updateSceneAnimation(renderer, objects)
 	queueOverlay(renderer)
+	queueActionBarOverlay(renderer)
 	updateCameraControls(renderer, renderer.camera.controls)
 
 	beginFrame(renderer)

@@ -4,6 +4,10 @@ global_state: GameState
 
 STANDARD_TEAM_SIZE :: 4
 
+viewGlobalState::proc() -> (^GameState, bool){
+    return &global_state, true
+}
+
 init::proc() {
     demo_player_team := make([dynamic]Character, 0, STANDARD_TEAM_SIZE)
     append(&demo_player_team, VAMPIRE_HEALER)
