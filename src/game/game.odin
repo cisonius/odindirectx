@@ -1,52 +1,50 @@
 package game
 
-MAX_TEAM_SIZE :: 4
-
-GameState::struct{
-    player: Team,
-    enemy: Enemies
-}
-
-Character::struct{
-    name: string,
-    hp: f64,
-    atk: f64,
-    def: f64,
-    spd: f32,
-    av_to_act: f32,
-    id: i8
-}
-
-Team::struct{
-    members: [MAX_TEAM_SIZE]Character
-}
-
-Enemies::struct{
-    members: [MAX_TEAM_SIZE]Character
-}
-
-ActionBar::struct{
-    player_team: Team,
-    enemy_team: Enemies
-}
-
 global_state: GameState
 
-advance_to_next_action::proc(){
-    lowest_character: ^Character
-    for &character in global_state.player.members{
-        if character.id == -1 do continue //-1 = empty
+STANDARD_TEAM_SIZE :: 4
 
-        if lowest_character == nil || character.av_to_act < lowest_character.av_to_act{
-            lowest_character = &character
-        } 
+init::proc() {
+    demo_player_team := make([dynamic]Character, 0, STANDARD_TEAM_SIZE)
+    append(&demo_player_team, VAMPIRE_HEALER)
+    demo_enemy_team := make([dynamic]Character, 0, STANDARD_TEAM_SIZE)
+    append(&demo_enemy_team, PALADIN_HEALER)
+
+    global_state.player_team.members = demo_player_team
+    global_state.enemy_team.members = demo_enemy_team
+
+    total := len(global_state.player_team.members) + len(global_state.enemy_team.members)
+    global_state.action_bar = make([dynamic]ActionEntry, 0, total)
+
+    next_id: i16 = 1
+    registerTeam(&global_state.player_team, false, &next_id, &global_state.action_bar)
+    registerTeam(&global_state.enemy_team, true, &next_id, &global_state.action_bar)
+
+    setupActionBar(&global_state.action_bar)
+}
+
+registerTeam::proc(team: ^Team, is_enemy: bool, next_id: ^i16, bar: ^[dynamic]ActionEntry){
+    for &c in team.members{
+        if c.hp <= 0 do continue
+        if c.id == UNINITIALIZED{
+            c.id = next_id^
+            next_id^ += 1
+        }
+        if c.av_to_act == UNINITIALIZED{
+            c.av_to_act = BASE_ACTION_VALUE / c.spd
+        }
+
+        append(bar, ActionEntry{character_id = c.id, is_enemy = is_enemy, av_to_act = c.av_to_act})
     }
-    for &enemy in global_state.enemy.members{
-        if enemy.id == -1 do continue //-1 = empty
+}
 
-        if lowest_character == nil || enemy.av_to_act < lowest_character.av_to_act{
-            lowest_character = &enemy
-        } 
-    }
+shutdown::proc(){
+    delete(global_state.player_team.members)
+    global_state.player_team.members = nil
 
+    delete(global_state.enemy_team.members)
+    global_state.enemy_team.members = nil
+
+    delete(global_state.action_bar)
+    global_state.action_bar = nil
 }
