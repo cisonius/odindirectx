@@ -11,8 +11,14 @@ viewGlobalState::proc() -> (^GameState, bool){
 init::proc() {
     demo_player_team := make([dynamic]Character, 0, STANDARD_TEAM_SIZE)
     append(&demo_player_team, VAMPIRE_HEALER)
+    append(&demo_player_team, VAMPIRE_HEALER)
+    append(&demo_player_team, VAMPIRE_HEALER)
+    append(&demo_player_team, VAMPIRE_HEALER)
     demo_enemy_team := make([dynamic]Character, 0, STANDARD_TEAM_SIZE)
-    append(&demo_enemy_team, PALADIN_HEALER)
+    append(&demo_enemy_team, VAMPIRE_HEALER)
+    append(&demo_enemy_team, VAMPIRE_HEALER)
+    append(&demo_enemy_team, VAMPIRE_HEALER)
+    append(&demo_enemy_team, VAMPIRE_HEALER)
 
     global_state.player_team.members = demo_player_team
     global_state.enemy_team.members = demo_enemy_team
