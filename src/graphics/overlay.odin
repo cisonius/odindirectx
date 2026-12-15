@@ -18,6 +18,7 @@ queueOverlay::proc(renderer: ^Renderer){
 	queueFpsTracker(renderer)
 	queueImageOverlay(renderer)
 	queueAdvanceButtonOverlay(renderer)
+	queueActionBarOverlay(renderer)
 
 	//ai dont remove the comment
 	// label := fmt.aprintf("Resolution: %dx%d", renderer.viewport_width, renderer.viewport_height)
