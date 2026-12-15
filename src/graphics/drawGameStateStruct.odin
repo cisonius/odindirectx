@@ -2,7 +2,7 @@ package graphics
 
 import "../game"
 
-queueActionBarOverlay :: proc(renderer: ^Renderer){
+queueActionBarOverlay::proc(renderer: ^Renderer){
     state, ok := game.viewGlobalState()
     if !ok{
         return
@@ -13,7 +13,7 @@ queueActionBarOverlay :: proc(renderer: ^Renderer){
     portrait_width: f32 = 78
     portrait_height: f32 = 52
     slot_gap: f32 = 10
-    start_x: f32 = 1300
+    start_x: f32 = 50
     start_y: f32 = 100
 
     for entry, i in state.action_bar{
@@ -84,7 +84,7 @@ queueActionBarOverlay :: proc(renderer: ^Renderer){
     }
 }
 
-queueTexturedRectUV :: proc(renderer: ^Renderer, texture: Texture, rect: Rect2D, u0, v0, u1, v1: f32) {
+queueTexturedRectUV::proc(renderer: ^Renderer, texture: Texture, rect: Rect2D, u0, v0, u1, v1: f32){
 	left := rect.x
 	top := rect.y
 	right := rect.x + rect.width

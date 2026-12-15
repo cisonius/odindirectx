@@ -27,6 +27,8 @@ main::proc(){
     state := AppState{
         hwnd = hwnd,
         renderer = &renderer,
+        buttons = []gx.Button{{rect = gx.ADVANCE_BUTTON_RECT, callback = advanceActionButton}},
+        button_input = {pressed_button = -1},
         loading = true,
     }
     loadingScreen(hwnd, &state, &renderer)
@@ -37,35 +39,39 @@ main::proc(){
     //     instance.transform = linalg.matrix4_translate(linalg.Vector3f32{0, -1, 0})
     // }
 
-    baltimore := gx.makeImage(&renderer, "BALTIMORE_PNG")
-    baltimore.transform = linalg.matrix4_translate(linalg.Vector3f32{-2, 0, 0})
+    // baltimore := gx.makeImage(&renderer, "BALTIMORE_PNG")
+    // baltimore.transform = linalg.matrix4_translate(linalg.Vector3f32{-2, 0, 0})
 
-    baltimore_mesh_group := [1]gx.MeshInstance{baltimore}
-    baltimore_overlay_width := f32(240)
-    baltimore_overlay_height := baltimore_overlay_width * f32(baltimore.texture.height) / f32(baltimore.texture.width)
-    append(&renderer.image_overlays, gx.ImageOverlay{
-        image = &baltimore_mesh_group[0],
-        rect = {x = 40, y = 80, width = baltimore_overlay_width, height = baltimore_overlay_height},
-    })
+    // baltimore_mesh_group := [1]gx.MeshInstance{baltimore}
+    // baltimore_overlay_width := f32(240)
+    // baltimore_overlay_height := baltimore_overlay_width * f32(baltimore.texture.height) / f32(baltimore.texture.width)
+    // append(&renderer.image_overlays, gx.ImageOverlay{
+    //     image = &baltimore_mesh_group[0],
+    //     rect = {x = 40, y = 80, width = baltimore_overlay_width, height = baltimore_overlay_height},
+    // })
 
-    scene_objects := make([dynamic]gx.MeshObject)
+    // scene_objects := make([dynamic]gx.MeshObject)
     //append(&scene_objects, gx.MeshObject{name = "Acheron", meshes = acheron_meshes[:]})
-    append(&scene_objects, gx.MeshObject{name = "Baltimore image", meshes = baltimore_mesh_group[:]})
-    state.objects = scene_objects[:]
+    // append(&scene_objects, gx.MeshObject{name = "Baltimore image", meshes = baltimore_mesh_group[:]})
+    // state.objects = scene_objects[:]
 
-    defer{
-        for &object in scene_objects{
-            for &instance in object.meshes{
-                gx.destroyMesh(&instance.mesh)
-                gx.releaseTexture(&renderer, &instance.texture)
-            }
-        }
-        delete(scene_objects)
-        //delete(acheron_meshes)
-    }
+    // defer{
+    //     for &object in scene_objects{
+    //         for &instance in object.meshes{
+    //             gx.destroyMesh(&instance.mesh)
+    //             gx.releaseTexture(&renderer, &instance.texture)
+    //         }
+    //     }
+    //     delete(scene_objects)
+    //     //delete(acheron_meshes)
+    // }
 
     state.loading = false
     runMessageLoop(&state)
+}
+
+advanceActionButton :: proc(game_state: ^game.GameState){
+	game.advanceToNextAction()
 }
 
 loadingScreen::proc(hwnd: win.HWND, state: ^AppState, renderer: ^gx.Renderer){

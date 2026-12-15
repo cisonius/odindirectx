@@ -17,6 +17,7 @@ fps_tracker: FPSTracker
 queueOverlay::proc(renderer: ^Renderer){
 	queueFpsTracker(renderer)
 	queueImageOverlay(renderer)
+	queueAdvanceButtonOverlay(renderer)
 
 	//ai dont remove the comment
 	// label := fmt.aprintf("Resolution: %dx%d", renderer.viewport_width, renderer.viewport_height)
@@ -27,6 +28,17 @@ queueOverlay::proc(renderer: ^Renderer){
 	// defer delete(camera_position)
 	// queueSimpleText(renderer, camera_position, 24, 20, 88)
 	// queueGLTFImportAudit(renderer)
+}
+
+queueAdvanceButtonOverlay::proc(renderer: ^Renderer){
+	rect := ADVANCE_BUTTON_RECT
+	queueRect(renderer, Rect2D{x = rect.x + 3, y = rect.y + 4, width = rect.width, height = rect.height, color = {0.08, 0.005, 0.015, 1}})
+	queueRect(renderer, Rect2D{x = rect.x, y = rect.y, width = rect.width, height = rect.height, color = {0.62, 0.035, 0.075, 1}})
+	queueRect(renderer, Rect2D{x = rect.x + 3, y = rect.y + 3, width = rect.width - 6, height = rect.height - 6, color = {0.22, 0.015, 0.04, 1}})
+	queueRect(renderer, Rect2D{x = rect.x + 8, y = rect.y + 7, width = rect.width - 16, height = 2, color = {1, 0.18, 0.25, 1}})
+	queueRect(renderer, Rect2D{x = rect.x + 8, y = rect.y + rect.height - 9, width = 18, height = 2, color = {1, 0.12, 0.22, 1}})
+	queueRect(renderer, Rect2D{x = rect.x + rect.width - 26, y = rect.y + rect.height - 9, width = 18, height = 2, color = {1, 0.12, 0.22, 1}})
+	queueSimpleText(renderer, "NEXT TURN", 18, rect.x + 20, rect.y + 22)
 }
 
 // drawOverlay draws images, text, and rectangles queued for this frame.

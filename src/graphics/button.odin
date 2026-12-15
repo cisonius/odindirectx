@@ -2,6 +2,8 @@ package graphics
 
 import "../game"
 
+ADVANCE_BUTTON_RECT :: Rect2D{x = 1700, y = 960, width = 170, height = 64, color = {1, 1, 1, 1}}
+
 Button::struct{
     rect: Rect2D,
     callback: proc(game_state: ^game.GameState)
