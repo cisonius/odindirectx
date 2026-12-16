@@ -12,7 +12,7 @@ foreign dwmapi{
 
 WINDOW_CLASS :: "OdinWindow"
 
-createWindow::proc(title: string, width, height: i32, title_bar_color: i32 = 0, icon: win.HICON) -> (hwnd: win.HWND, window_width, window_height: i32){
+createWindow::proc(title: string, width, height: i32, title_bar_color: i32 = 0, icon: win.HICON) -> (hwnd: win.HWND){
     assert(title_bar_color == 0 || title_bar_color == 1, "Title bar color must be 0 or 1")
     
     instance := win.HINSTANCE(win.GetModuleHandleW(nil))
@@ -28,19 +28,18 @@ createWindow::proc(title: string, width, height: i32, title_bar_color: i32 = 0, 
 
     style := win.WS_OVERLAPPEDWINDOW
     x, y := i32(win.CW_USEDEFAULT), i32(win.CW_USEDEFAULT)
-    window_width, window_height = width, height
 
     title_wide := make([]u16, len(title)+1)
     defer delete(title_wide)
     title_wide_length := utf16.encode_string(title_wide[:len(title)], title)
     title_wide[title_wide_length] = 0
 
-    hwnd = win.CreateWindowW(win.L(WINDOW_CLASS), cstring16(raw_data(title_wide)), style, x, y, window_width, window_height, nil, nil, instance, nil)
+    hwnd = win.CreateWindowW(win.L(WINDOW_CLASS), cstring16(raw_data(title_wide)), style, x, y, width, height, nil, nil, instance, nil)
     assert(hwnd != nil, "Failed to create window")
 
     setTitleBarColor(hwnd, title_bar_color)
 
-    return hwnd, window_width, window_height
+    return hwnd
 }
 
 setTitleBarColor::proc(hwnd: win.HWND, color: i32){

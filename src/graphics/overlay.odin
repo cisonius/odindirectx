@@ -51,8 +51,8 @@ drawOverlay::proc(renderer: ^Renderer){
 }
 
 queueImageOverlay::proc(renderer: ^Renderer){
-	for overlay in renderer.image_overlays {
-		if overlay.image != nil && overlay.image.texture.resource != nil {
+	for overlay in renderer.image_overlays{
+		if overlay.image != nil && overlay.image.texture.resource != nil{
 			queueTexturedRect(renderer, overlay.image.texture, overlay.rect)
 		}
 	}

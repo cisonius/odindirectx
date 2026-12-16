@@ -16,9 +16,9 @@ main::proc(){
     icon := win.HICON(win.LoadImageW(instance, win.L("APP_ICON"), win.IMAGE_ICON, 64, 64, 0))
     assert(icon != nil, "Failed to load embedded window icon")
 
-    hwnd, window_width, window_height := createWindow(TITLE, WIDTH, HEIGHT, DARK_TITLE_BAR, icon)
+    hwnd := createWindow(TITLE, WIDTH, HEIGHT, DARK_TITLE_BAR, icon)
 
-    renderer := gx.init(hwnd, u32(window_width), u32(window_height))
+    renderer := gx.init(hwnd, WIDTH, HEIGHT)
     defer gx.destroy(&renderer)
 
     game.init()
