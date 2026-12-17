@@ -11,6 +11,37 @@ Image_Data::struct{
     pixels: [][4]u8,
 }
 
+load_prebuilt_image::proc(resource_name: string) -> Image_Data{
+    encoded: []u8
+    switch resource_name{
+        case "BALTIMORE_PNG":
+            encoded = BALTIMORE_RGBA
+        case "ANIS_BUNNY_PNG":
+            encoded = ANIS_BUNNY_RGBA
+        case "OBSIDIAN_PNG":
+            encoded = OBSIDIAN_RGBA
+        case "VAMPIRE_HEALER_PNG":
+            encoded = VAMPIRE_HEALER_RGBA
+        case:
+            panic("Unknown prebuilt image name")
+    }
+
+    assert(len(encoded) >= 8, "Prebuilt image data is truncated")
+    width := int(read_u32_le(encoded[0:4]))
+    height := int(read_u32_le(encoded[4:8]))
+    assert(width > 0 && height > 0, "Prebuilt image dimensions are invalid")
+    assert(len(encoded) == 8 + width * height * 4, "Prebuilt RGBA byte count is invalid")
+
+    pixels := make([][4]u8, width * height)
+    pixel_bytes := ([^]u8)(raw_data(pixels))[:len(pixels) * size_of([4]u8)]
+    copy(pixel_bytes, encoded[8:])
+    return Image_Data{width, height, pixels}
+}
+
+read_u32_le::proc(bytes: []u8) -> u32{
+    return u32(bytes[0]) | (u32(bytes[1]) << 8) | (u32(bytes[2]) << 16) | (u32(bytes[3]) << 24)
+}
+
 load_image_png::proc(resource_name: string) -> Image_Data{
     encoded := load_rcdata_bytes(resource_name)
 

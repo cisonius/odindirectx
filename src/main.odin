@@ -12,10 +12,7 @@ DARK_TITLE_BAR :: 1
 
 main::proc(){
     instance := win.HINSTANCE(win.GetModuleHandleW(nil))
-
     icon := win.HICON(win.LoadImageW(instance, win.L("APP_ICON"), win.IMAGE_ICON, 64, 64, 0))
-    assert(icon != nil, "Failed to load embedded window icon")
-
     hwnd := createWindow(TITLE, WIDTH, HEIGHT, DARK_TITLE_BAR, icon)
 
     renderer := gx.init(hwnd, WIDTH, HEIGHT)

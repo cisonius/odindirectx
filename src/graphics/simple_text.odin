@@ -14,20 +14,11 @@ Simple_Text_Bitmap::struct{
     pixels: [][4]u8,
 }
 
+FONT_BYTES :: #load("../../resources/font/Azeret_Mono/static/AzeretMono-Regular.ttf")
+
 loadSimpleTextFont::proc() -> win.HANDLE{
-    module := win.HMODULE(win.GetModuleHandleW(nil))
-    resource_name: [5]u16
-    name_len := utf16.encode_string(resource_name[:], "FONT")
-    resource_name[name_len] = 0
-    resource := win.FindResourceW(module, transmute(win.LPCWSTR)&resource_name[0], transmute(win.LPCWSTR)win.RT_RCDATA)
-    assert(resource != nil, "FONT RCDATA resource not found; rebuild app.res")
-
-    byte_count := win.SizeofResource(module, resource)
-    loaded := win.LoadResource(module, resource)
-    assert(loaded != nil && byte_count > 0, "Could not load FONT resource")
-    font_bytes := win.LockResource(loaded)
-    assert(font_bytes != nil, "Could not access FONT resource bytes")
-
+	font_bytes := raw_data(FONT_BYTES)
+	byte_count := win.DWORD(len(FONT_BYTES))
     fonts_added: win.DWORD
     handle := win.AddFontMemResourceEx(font_bytes, byte_count, nil, &fonts_added)
     assert(handle != nil && fonts_added > 0, "Could not register embedded font")

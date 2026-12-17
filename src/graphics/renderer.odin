@@ -75,7 +75,7 @@ allocateSRV::proc(renderer: ^Renderer, cpu: ^D3D12.CPU_DESCRIPTOR_HANDLE, gpu: ^
 }
 
 loadPng::proc(renderer: ^Renderer, resource_name: string, generate_mipmaps: bool = false) -> Texture{
-    image := imgs.load_image_png(resource_name)
+    image := imgs.load_prebuilt_image(resource_name)
     defer imgs.destroy_image_data(&image)
 
     return createTextureFromRGBA(renderer, image.pixels, u32(image.width), u32(image.height), generate_mipmaps)

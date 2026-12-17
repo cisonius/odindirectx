@@ -186,13 +186,8 @@ createRootSignature::proc(renderer: ^Renderer){
 }
 
 create2DPipelineState::proc(renderer: ^Renderer){
-	vertex_blob := compileShader(VERTEX_SHADER_SOURCE, "vertex.hlsl", "main", "vs_5_0")
-	defer vertex_blob->Release()
-	pixel_blob := compileShader(PIXEL_SHADER_SOURCE, "pixel.hlsl", "main", "ps_5_0")
-	defer pixel_blob->Release()
-
 	input_elements := VERTEX_INPUT_ELEMENTS
-	desc := basePipelineDesc(renderer, vertex_blob, pixel_blob, &input_elements[0], u32(len(input_elements)))
+	desc := basePipelineDesc(renderer, VERTEX_SHADER_BYTECODE, PIXEL_SHADER_BYTECODE, &input_elements[0], u32(len(input_elements)))
 	desc.BlendState = ALPHA_BLEND_DESC
 	desc.DepthStencilState = DEPTH_STENCIL_2D
 
@@ -201,13 +196,8 @@ create2DPipelineState::proc(renderer: ^Renderer){
 }
 
 create3DPipelineState::proc(renderer: ^Renderer){
-	vertex_blob := compileShader(MESH_3D_VERTEX_SHADER_SOURCE, "mesh_3d_vertex.hlsl", "main", "vs_5_0")
-	defer vertex_blob->Release()
-	pixel_blob := compileShader(MESH_3D_PIXEL_SHADER_SOURCE, "mesh_3d_pixel.hlsl", "main", "ps_5_0")
-	defer pixel_blob->Release()
-
 	input_elements := VERTEX_INPUT_ELEMENTS
-	desc := basePipelineDesc(renderer, vertex_blob, pixel_blob, &input_elements[0], u32(len(input_elements)))
+	desc := basePipelineDesc(renderer, MESH_3D_VERTEX_SHADER_BYTECODE, MESH_3D_PIXEL_SHADER_BYTECODE, &input_elements[0], u32(len(input_elements)))
 	desc.BlendState = OPAQUE_BLEND_DESC
 	desc.DepthStencilState = DEPTH_STENCIL_3D
 
@@ -295,11 +285,7 @@ createPixelArtTarget::proc(renderer: ^Renderer){
 }
 
 createCompositePipelineState::proc(renderer: ^Renderer){
-	vertex_blob := compileShader(COMPOSITE_VERTEX_SHADER_SOURCE, "composite_vertex.hlsl", "main", "vs_5_0")
-	defer vertex_blob->Release()
-	pixel_blob := compileShader(COMPOSITE_PIXEL_SHADER_SOURCE, "composite_pixel.hlsl", "main", "ps_5_0")
-	defer pixel_blob->Release()
-	desc := basePipelineDesc(renderer, vertex_blob, pixel_blob, nil, 0)
+	desc := basePipelineDesc(renderer, COMPOSITE_VERTEX_SHADER_BYTECODE, COMPOSITE_PIXEL_SHADER_BYTECODE, nil, 0)
 	desc.BlendState = OPAQUE_BLEND_DESC
 	desc.DepthStencilState = DEPTH_STENCIL_2D
 	hr := renderer.device->CreateGraphicsPipelineState(&desc, D3D12.IPipelineState_UUID, transmute(^rawptr)(&renderer.pipeline_composite_state))
@@ -330,16 +316,16 @@ createNullSRV::proc(renderer: ^Renderer){
 	renderer.next_srv_descriptor = 1
 }
 
-basePipelineDesc::proc(renderer: ^Renderer, vs_blob, ps_blob: ^D3D12.IBlob, input_elements: ^D3D12.INPUT_ELEMENT_DESC, num_input_elements: u32) -> D3D12.GRAPHICS_PIPELINE_STATE_DESC{
+basePipelineDesc::proc(renderer: ^Renderer, vs_bytecode, ps_bytecode: []u8, input_elements: ^D3D12.INPUT_ELEMENT_DESC, num_input_elements: u32) -> D3D12.GRAPHICS_PIPELINE_STATE_DESC{
 	desc := D3D12.GRAPHICS_PIPELINE_STATE_DESC{
 		pRootSignature = renderer.root_signature,
 		VS = {
-			pShaderBytecode = vs_blob->GetBufferPointer(),
-			BytecodeLength  = vs_blob->GetBufferSize(),
+			pShaderBytecode = raw_data(vs_bytecode),
+			BytecodeLength  = uint(len(vs_bytecode)),
 		},
 		PS = {
-			pShaderBytecode = ps_blob->GetBufferPointer(),
-			BytecodeLength  = ps_blob->GetBufferSize(),
+			pShaderBytecode = raw_data(ps_bytecode),
+			BytecodeLength  = uint(len(ps_bytecode)),
 		},
 		SampleMask            = 0xFFFFFFFF,
 		RasterizerState       = DEFAULT_RASTERIZER_DESC,
