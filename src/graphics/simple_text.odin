@@ -42,13 +42,13 @@ queueSimpleText::proc(renderer: ^Renderer, text: string, size: f32, x, y: f32){
 }
 
 getOrCreateSimpleText::proc(renderer: ^Renderer, text: string, size: i32) -> SimpleTextCacheEntry{
-    for &entry in renderer.simple_text_cache{
+    for &entry in renderer.text.cache{
         if entry.text == text && entry.size == size{
-            entry.last_used_frame = renderer.frame_index
+            entry.last_used_frame = renderer.animation.frame_index
             return entry
         }
     }
-	if len(renderer.simple_text_cache) >= MAX_CACHED_SIMPLE_TEXTS{
+	if len(renderer.text.cache) >= MAX_CACHED_SIMPLE_TEXTS{
 		evictUnusedSimpleText(renderer)
 	}
 
@@ -59,34 +59,34 @@ getOrCreateSimpleText::proc(renderer: ^Renderer, text: string, size: i32) -> Sim
     text_copy, err := strings.clone(text)
     assert(err == nil, "Could not store text cache key")
 
-    append(&renderer.simple_text_cache, SimpleTextCacheEntry{
+    append(&renderer.text.cache, SimpleTextCacheEntry{
         text = text_copy,
         size = size,
         width = bitmap.width,
         height = bitmap.height,
 		texture = texture,
-        last_used_frame = renderer.frame_index,
+        last_used_frame = renderer.animation.frame_index,
     })
-    return renderer.simple_text_cache[len(renderer.simple_text_cache)-1]
+    return renderer.text.cache[len(renderer.text.cache)-1]
 }
 
 evictUnusedSimpleText::proc(renderer: ^Renderer){
 	wait_for_gpu(renderer)
 	i := 0
-	for i < len(renderer.simple_text_cache){
-		entry := &renderer.simple_text_cache[i]
-		if entry.last_used_frame == renderer.frame_index{
+	for i < len(renderer.text.cache){
+		entry := &renderer.text.cache[i]
+		if entry.last_used_frame == renderer.animation.frame_index{
 			i += 1
 			continue
 		}
 		releaseTexture(renderer, &entry.texture)
 		delete(entry.text)
-		last := len(renderer.simple_text_cache) - 1
+		last := len(renderer.text.cache) - 1
 		if i != last{
-			renderer.simple_text_cache[i] = renderer.simple_text_cache[last]
+			renderer.text.cache[i] = renderer.text.cache[last]
 		}
-		pop(&renderer.simple_text_cache)
-		if len(renderer.simple_text_cache) < MAX_CACHED_SIMPLE_TEXTS{
+		pop(&renderer.text.cache)
+		if len(renderer.text.cache) < MAX_CACHED_SIMPLE_TEXTS{
 			break
 		}
 	}

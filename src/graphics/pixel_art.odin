@@ -14,7 +14,7 @@ renderPixelArtScene::proc(renderer: ^Renderer, objects: []MeshObject){
 
 beginPixelArtScenePass::proc(renderer: ^Renderer){
 	transitionPixelArtResource(renderer, renderer.pixel_art.scene_color, {.PIXEL_SHADER_RESOURCE}, {.RENDER_TARGET})
-	renderer.command_list->OMSetRenderTargets(1, &renderer.pixel_art.rtv_handle, win.FALSE, &renderer.pixel_art.dsv_handle)
+	renderer.frame.command_list->OMSetRenderTargets(1, &renderer.pixel_art.rtv_handle, win.FALSE, &renderer.pixel_art.dsv_handle)
 	setPixelArtViewport(renderer)
 	clearPixelArtTargets(renderer)
 }
@@ -26,7 +26,7 @@ setPixelArtViewport::proc(renderer: ^Renderer){
 		MinDepth = 0,
 		MaxDepth = 1,
 	}
-	renderer.command_list->RSSetViewports(1, &viewport)
+	renderer.frame.command_list->RSSetViewports(1, &viewport)
 
 	scissor := win.RECT{
 		left = 0,
@@ -34,13 +34,13 @@ setPixelArtViewport::proc(renderer: ^Renderer){
 		right = i32(renderer.pixel_art.width),
 		bottom = i32(renderer.pixel_art.height),
 	}
-	renderer.command_list->RSSetScissorRects(1, &scissor)
+	renderer.frame.command_list->RSSetScissorRects(1, &scissor)
 }
 
 clearPixelArtTargets::proc(renderer: ^Renderer){
 	clear_color := CLEAR_COLOR
-	renderer.command_list->ClearRenderTargetView(renderer.pixel_art.rtv_handle, &clear_color, 0, nil)
-	renderer.command_list->ClearDepthStencilView(renderer.pixel_art.dsv_handle, {.DEPTH}, 1.0, 0, 0, nil)
+	renderer.frame.command_list->ClearRenderTargetView(renderer.pixel_art.rtv_handle, &clear_color, 0, nil)
+	renderer.frame.command_list->ClearDepthStencilView(renderer.pixel_art.dsv_handle, {.DEPTH}, 1.0, 0, 0, nil)
 }
 
 finishPixelArtScenePass::proc(renderer: ^Renderer){
@@ -55,13 +55,13 @@ drawPixelArtComposite::proc(renderer: ^Renderer){
 
 bindPixelArtCompositeTarget::proc(renderer: ^Renderer){
 	back_buffer_rtv := backBufferRTV(renderer)
-	renderer.command_list->OMSetRenderTargets(1, &back_buffer_rtv, win.FALSE, nil)
+	renderer.frame.command_list->OMSetRenderTargets(1, &back_buffer_rtv, win.FALSE, nil)
 	setupFrameViewport(renderer)
-	renderer.command_list->SetPipelineState(renderer.pipeline_composite_state)
+	renderer.frame.command_list->SetPipelineState(renderer.pipeline.composite)
 }
 
 bindPixelArtCompositeInputs::proc(renderer: ^Renderer){
-	renderer.command_list->SetGraphicsRootDescriptorTable(1, renderer.pixel_art.scene_srv_gpu_handle)
+	renderer.frame.command_list->SetGraphicsRootDescriptorTable(1, renderer.pixel_art.scene_srv_gpu_handle)
 
 	history_handle := renderer.pixel_art.scene_srv_gpu_handle
 	history_valid := f32(0)
@@ -69,15 +69,15 @@ bindPixelArtCompositeInputs::proc(renderer: ^Renderer){
 		history_handle = renderer.pixel_art.history_srv_gpu_handle
 		history_valid = 1
 	}
-	renderer.command_list->SetGraphicsRootDescriptorTable(2, history_handle)
+	renderer.frame.command_list->SetGraphicsRootDescriptorTable(2, history_handle)
 
 	temporal_settings := [2]f32{PIXEL_HISTORY_WEIGHT, history_valid}
-	renderer.command_list->SetGraphicsRoot32BitConstants(0, u32(len(temporal_settings)), &temporal_settings[0], 0)
+	renderer.frame.command_list->SetGraphicsRoot32BitConstants(0, u32(len(temporal_settings)), &temporal_settings[0], 0)
 }
 
 drawFullscreenTriangle::proc(renderer: ^Renderer){
-	renderer.command_list->IASetVertexBuffers(0, 0, nil)
-	renderer.command_list->DrawInstanced(3, 1, 0, 0)
+	renderer.frame.command_list->IASetVertexBuffers(0, 0, nil)
+	renderer.frame.command_list->DrawInstanced(3, 1, 0, 0)
 }
 
 storePixelArtHistory::proc(renderer: ^Renderer){
@@ -85,7 +85,7 @@ storePixelArtHistory::proc(renderer: ^Renderer){
 	if renderer.pixel_art.history_valid {
 		transitionPixelArtResource(renderer, renderer.pixel_art.history_color, {.PIXEL_SHADER_RESOURCE}, {.COPY_DEST})
 	}
-	renderer.command_list->CopyResource(renderer.pixel_art.history_color, renderer.pixel_art.scene_color)
+	renderer.frame.command_list->CopyResource(renderer.pixel_art.history_color, renderer.pixel_art.scene_color)
 
 	transitionPixelArtResource(renderer, renderer.pixel_art.scene_color, {.COPY_SOURCE}, {.PIXEL_SHADER_RESOURCE})
 	transitionPixelArtResource(renderer, renderer.pixel_art.history_color, {.COPY_DEST}, {.PIXEL_SHADER_RESOURCE})
@@ -104,12 +104,12 @@ transitionPixelArtResource::proc(renderer: ^Renderer, resource: ^D3D12.IResource
 			StateAfter = after,
 		},
 	}
-	renderer.command_list->ResourceBarrier(1, &barrier)
+	renderer.frame.command_list->ResourceBarrier(1, &barrier)
 }
 
 backBufferRTV::proc(renderer: ^Renderer) -> D3D12.CPU_DESCRIPTOR_HANDLE{
 	rtv: D3D12.CPU_DESCRIPTOR_HANDLE
-	renderer.rtv_heap->GetCPUDescriptorHandleForHeapStart(&rtv)
-	rtv.ptr += D3D12.SIZE_T(u64(renderer.current_frame) * u64(renderer.rtv_descriptor_size))
+	renderer.swapchain.rtv_heap->GetCPUDescriptorHandleForHeapStart(&rtv)
+	rtv.ptr += D3D12.SIZE_T(u64(renderer.frame.current) * u64(renderer.swapchain.rtv_descriptor_size))
 	return rtv
 }

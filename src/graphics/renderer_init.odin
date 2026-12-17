@@ -9,8 +9,8 @@ DEFAULT_CAMERA_DISTANCE::15
 // init creates the renderer and its Direct3D resources for a window.
 init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
 	renderer: Renderer
-	renderer.viewport_width = width
-	renderer.viewport_height = height
+	renderer.swapchain.viewport_width = width
+	renderer.swapchain.viewport_height = height
 	renderer.camera.distance = DEFAULT_CAMERA_DISTANCE
 	renderer.camera.controls = DEFAULT_CAMERA_CONTROLS
 
@@ -20,14 +20,14 @@ init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
 	createCommandObjects(&renderer)
 	createFence(&renderer)
 	createRootSignature(&renderer)
+	createNullSRV(&renderer)
 	create2DPipelineState(&renderer)
 	create3DPipelineState(&renderer)
-	createNullSRV(&renderer)
-	createPixelArtTarget(&renderer)
 	createCompositePipelineState(&renderer)
-	renderer.simple_text_font_handle = loadSimpleTextFont()
+	createPixelArtTarget(&renderer)
+	renderer.text.font_handle = loadSimpleTextFont()
 
-	append(&renderer.character_icons, loadPng(&renderer, "VAMPIRE_HEALER.png", true)) //TODO: shouldn't stay here long term
+	append(&renderer.overlays.character_icons, loadPng(&renderer, "VAMPIRE_HEALER.png", true)) //TODO: shouldn't stay here long term
 
 	return renderer
 }
@@ -66,29 +66,29 @@ createSwapChain::proc(renderer: ^Renderer, hwnd: win.HWND, width, height: u32){
 		Flags       = {},
 	}
 
-	hr = factory->CreateSwapChainForHwnd(transmute(^DXGI.IUnknown)renderer.command_queue, hwnd, &desc, nil, nil, &renderer.swapchain)
+	hr = factory->CreateSwapChainForHwnd(transmute(^DXGI.IUnknown)renderer.command_queue, hwnd, &desc, nil, nil, &renderer.swapchain.swapchain)
 	assert(hr >= 0, "Failed to create DX12 swap chain")
 
-	hr = renderer.swapchain->QueryInterface(DXGI.ISwapChain3_UUID, transmute(^rawptr)(&renderer.swapchain3))
+	hr = renderer.swapchain.swapchain->QueryInterface(DXGI.ISwapChain3_UUID, transmute(^rawptr)(&renderer.swapchain.swapchain3))
 	assert(hr >= 0, "Failed to get DXGI swap-chain 3 interface")
 }
 
 createBackBufferViews::proc(renderer: ^Renderer){
-	renderer.rtv_heap, renderer.rtv_descriptor_size = createDescriptorHeap(renderer.device, .RTV, BACK_BUFFER_COUNT, {}, "Failed to create RTV descriptor heap")
+	renderer.swapchain.rtv_heap, renderer.swapchain.rtv_descriptor_size = createDescriptorHeap(renderer.device, .RTV, BACK_BUFFER_COUNT, {}, "Failed to create RTV descriptor heap")
 
 	recreateBackBufferViews(renderer)
 }
 
 recreateBackBufferViews::proc(renderer: ^Renderer){
 	start_handle: D3D12.CPU_DESCRIPTOR_HANDLE
-	renderer.rtv_heap->GetCPUDescriptorHandleForHeapStart(&start_handle)
+	renderer.swapchain.rtv_heap->GetCPUDescriptorHandleForHeapStart(&start_handle)
 
 	for i in 0..<BACK_BUFFER_COUNT{
-		hr := renderer.swapchain->GetBuffer(u32(i), D3D12.IResource_UUID, transmute(^rawptr)(&renderer.back_buffers[i]))
+		hr := renderer.swapchain.swapchain->GetBuffer(u32(i), D3D12.IResource_UUID, transmute(^rawptr)(&renderer.swapchain.back_buffers[i]))
 		assert(hr >= 0, "Failed to get swap-chain back buffer")
 
-		handle := advanceCPUHandle(start_handle, renderer.rtv_descriptor_size, u32(i))
-		renderer.device->CreateRenderTargetView(renderer.back_buffers[i], nil, handle)
+		handle := advanceCPUHandle(start_handle, renderer.swapchain.rtv_descriptor_size, u32(i))
+		renderer.device->CreateRenderTargetView(renderer.swapchain.back_buffers[i], nil, handle)
 	}
 }
 
@@ -97,24 +97,24 @@ createCommandObjects::proc(renderer: ^Renderer){
 		hr := renderer.device->CreateCommandAllocator(
 			.DIRECT,
 			D3D12.ICommandAllocator_UUID,
-			transmute(^rawptr)(&renderer.frame_contexts[i].command_allocator),
+			transmute(^rawptr)(&renderer.frame.contexts[i].command_allocator),
 		)
 		assert(hr >= 0, "Failed to create D3D12 command allocator")
 	}
 
-	hr := renderer.device->CreateCommandList(0, .DIRECT, renderer.frame_contexts[0].command_allocator, nil, D3D12.IGraphicsCommandList_UUID, transmute(^rawptr)(&renderer.command_list))
+	hr := renderer.device->CreateCommandList(0, .DIRECT, renderer.frame.contexts[0].command_allocator, nil, D3D12.IGraphicsCommandList_UUID, transmute(^rawptr)(&renderer.frame.command_list))
 	assert(hr >= 0, "Failed to create D3D12 graphics command list")
 
-	hr = renderer.command_list->Close()
+	hr = renderer.frame.command_list->Close()
 	assert(hr >= 0, "Failed to close initial D3D12 command list")
 }
 
 createFence::proc(renderer: ^Renderer){
-	hr := renderer.device->CreateFence(0, {}, D3D12.IFence_UUID, transmute(^rawptr)(&renderer.fence))
+	hr := renderer.device->CreateFence(0, {}, D3D12.IFence_UUID, transmute(^rawptr)(&renderer.frame.fence))
 	assert(hr >= 0, "Failed to create D3D12 fence")
 
-	renderer.fence_event = win.CreateEventW(nil, win.FALSE, win.FALSE, nil)
-	assert(renderer.fence_event != nil, "Failed to create D3D12 fence event")
+	renderer.frame.fence_event = win.CreateEventW(nil, win.FALSE, win.FALSE, nil)
+	assert(renderer.frame.fence_event != nil, "Failed to create D3D12 fence event")
 }
 
 createRootSignature::proc(renderer: ^Renderer){
@@ -181,7 +181,7 @@ createRootSignature::proc(renderer: ^Renderer){
 	assert(hr >= 0, "Failed to serialize DX12 root signature")
 	defer serialized->Release()
 
-	hr = renderer.device->CreateRootSignature(0, serialized->GetBufferPointer(), serialized->GetBufferSize(), D3D12.IRootSignature_UUID, transmute(^rawptr)(&renderer.root_signature))
+	hr = renderer.device->CreateRootSignature(0, serialized->GetBufferPointer(), serialized->GetBufferSize(), D3D12.IRootSignature_UUID, transmute(^rawptr)(&renderer.pipeline.root_signature))
 	assert(hr >= 0, "Failed to create DX12 root signature")
 }
 
@@ -191,7 +191,7 @@ create2DPipelineState::proc(renderer: ^Renderer){
 	desc.BlendState = ALPHA_BLEND_DESC
 	desc.DepthStencilState = DEPTH_STENCIL_2D
 
-	hr := renderer.device->CreateGraphicsPipelineState(&desc, D3D12.IPipelineState_UUID, transmute(^rawptr)(&renderer.pipeline_2d_state))
+	hr := renderer.device->CreateGraphicsPipelineState(&desc, D3D12.IPipelineState_UUID, transmute(^rawptr)(&renderer.pipeline.state_2d))
 	assert(hr >= 0, "Failed to create 2D graphics pipeline state")
 }
 
@@ -201,7 +201,7 @@ create3DPipelineState::proc(renderer: ^Renderer){
 	desc.BlendState = OPAQUE_BLEND_DESC
 	desc.DepthStencilState = DEPTH_STENCIL_3D
 
-	hr := renderer.device->CreateGraphicsPipelineState(&desc, D3D12.IPipelineState_UUID, transmute(^rawptr)(&renderer.pipeline_3d_state))
+	hr := renderer.device->CreateGraphicsPipelineState(&desc, D3D12.IPipelineState_UUID, transmute(^rawptr)(&renderer.pipeline.state_3d))
 	assert(hr >= 0, "Failed to create 3D graphics pipeline state")
 }
 
@@ -209,12 +209,12 @@ createPixelArtTarget::proc(renderer: ^Renderer){
 	if renderer.pixel_art.scene_color != nil {
 		renderer.pixel_art.scene_color->Release()
 		renderer.pixel_art.scene_color = nil
-		append(&renderer.free_srv_descriptors, renderer.pixel_art.scene_srv_descriptor_index)
+		append(&renderer.srv_allocator.free_descriptors, renderer.pixel_art.scene_srv_descriptor_index)
 	}
 	if renderer.pixel_art.history_color != nil {
 		renderer.pixel_art.history_color->Release()
 		renderer.pixel_art.history_color = nil
-		append(&renderer.free_srv_descriptors, renderer.pixel_art.history_srv_descriptor_index)
+		append(&renderer.srv_allocator.free_descriptors, renderer.pixel_art.history_srv_descriptor_index)
 	}
 	if renderer.pixel_art.depth_buffer != nil {
 		renderer.pixel_art.depth_buffer->Release()
@@ -229,8 +229,8 @@ createPixelArtTarget::proc(renderer: ^Renderer){
 		renderer.pixel_art.dsv_heap->GetCPUDescriptorHandleForHeapStart(&renderer.pixel_art.dsv_handle)
 	}
 
-	renderer.pixel_art.width = max(1, renderer.viewport_width / PIXEL_RENDER_SCALE)
-	renderer.pixel_art.height = max(1, renderer.viewport_height / PIXEL_RENDER_SCALE)
+	renderer.pixel_art.width = max(1, renderer.swapchain.viewport_width / PIXEL_RENDER_SCALE)
+	renderer.pixel_art.height = max(1, renderer.swapchain.viewport_height / PIXEL_RENDER_SCALE)
 	color_desc := D3D12.RESOURCE_DESC{
 		Dimension = .TEXTURE2D,
 		Width = u64(renderer.pixel_art.width),
@@ -251,8 +251,8 @@ createPixelArtTarget::proc(renderer: ^Renderer){
 	cpu_srv: D3D12.CPU_DESCRIPTOR_HANDLE
 	allocateSRV(renderer, &cpu_srv, &renderer.pixel_art.scene_srv_gpu_handle)
 	heap_start: D3D12.GPU_DESCRIPTOR_HANDLE
-	renderer.srv_heap->GetGPUDescriptorHandleForHeapStart(&heap_start)
-	renderer.pixel_art.scene_srv_descriptor_index = u32((renderer.pixel_art.scene_srv_gpu_handle.ptr - heap_start.ptr) / u64(renderer.srv_descriptor_size))
+	renderer.srv_allocator.heap->GetGPUDescriptorHandleForHeapStart(&heap_start)
+	renderer.pixel_art.scene_srv_descriptor_index = u32((renderer.pixel_art.scene_srv_gpu_handle.ptr - heap_start.ptr) / u64(renderer.srv_allocator.descriptor_size))
 	srv_desc := D3D12.SHADER_RESOURCE_VIEW_DESC{
 		Format = FRAME_BUFFER_FORMAT,
 		ViewDimension = .TEXTURE2D,
@@ -268,8 +268,8 @@ createPixelArtTarget::proc(renderer: ^Renderer){
 	assert(hr >= 0, "Failed to create pixel-art history buffer")
 	history_cpu_srv: D3D12.CPU_DESCRIPTOR_HANDLE
 	allocateSRV(renderer, &history_cpu_srv, &renderer.pixel_art.history_srv_gpu_handle)
-	renderer.srv_heap->GetGPUDescriptorHandleForHeapStart(&heap_start)
-	renderer.pixel_art.history_srv_descriptor_index = u32((renderer.pixel_art.history_srv_gpu_handle.ptr - heap_start.ptr) / u64(renderer.srv_descriptor_size))
+	renderer.srv_allocator.heap->GetGPUDescriptorHandleForHeapStart(&heap_start)
+	renderer.pixel_art.history_srv_descriptor_index = u32((renderer.pixel_art.history_srv_gpu_handle.ptr - heap_start.ptr) / u64(renderer.srv_allocator.descriptor_size))
 	renderer.device->CreateShaderResourceView(renderer.pixel_art.history_color, &srv_desc, history_cpu_srv)
 	renderer.pixel_art.history_valid = false
 
@@ -288,16 +288,16 @@ createCompositePipelineState::proc(renderer: ^Renderer){
 	desc := basePipelineDesc(renderer, COMPOSITE_VERTEX_SHADER_BYTECODE, COMPOSITE_PIXEL_SHADER_BYTECODE, nil, 0)
 	desc.BlendState = OPAQUE_BLEND_DESC
 	desc.DepthStencilState = DEPTH_STENCIL_2D
-	hr := renderer.device->CreateGraphicsPipelineState(&desc, D3D12.IPipelineState_UUID, transmute(^rawptr)(&renderer.pipeline_composite_state))
+	hr := renderer.device->CreateGraphicsPipelineState(&desc, D3D12.IPipelineState_UUID, transmute(^rawptr)(&renderer.pipeline.composite))
 	assert(hr >= 0, "Failed to create pixel-art composite pipeline state")
 }
 
 createNullSRV::proc(renderer: ^Renderer){
-    renderer.srv_heap, renderer.srv_descriptor_size = createDescriptorHeap(renderer.device, .CBV_SRV_UAV, SRV_HEAP_CAPACITY, {.SHADER_VISIBLE}, "Failed to create shader resource descriptor heap")
-	renderer.srv_descriptor_capacity = SRV_HEAP_CAPACITY
+    renderer.srv_allocator.heap, renderer.srv_allocator.descriptor_size = createDescriptorHeap(renderer.device, .CBV_SRV_UAV, SRV_HEAP_CAPACITY, {.SHADER_VISIBLE}, "Failed to create shader resource descriptor heap")
+	renderer.srv_allocator.capacity = SRV_HEAP_CAPACITY
 
 	cpu_handle: D3D12.CPU_DESCRIPTOR_HANDLE
-	renderer.srv_heap->GetCPUDescriptorHandleForHeapStart(&cpu_handle)
+	renderer.srv_allocator.heap->GetCPUDescriptorHandleForHeapStart(&cpu_handle)
 
 	srv_desc := D3D12.SHADER_RESOURCE_VIEW_DESC{
 		Format                  = FRAME_BUFFER_FORMAT,
@@ -312,13 +312,13 @@ createNullSRV::proc(renderer: ^Renderer){
 	}
 	renderer.device->CreateShaderResourceView(nil, &srv_desc, cpu_handle)
 
-	renderer.srv_heap->GetGPUDescriptorHandleForHeapStart(&renderer.null_srv_gpu_handle)
-	renderer.next_srv_descriptor = 1
+	renderer.srv_allocator.heap->GetGPUDescriptorHandleForHeapStart(&renderer.srv_allocator.null_gpu_handle)
+	renderer.srv_allocator.next_descriptor = 1
 }
 
 basePipelineDesc::proc(renderer: ^Renderer, vs_bytecode, ps_bytecode: []u8, input_elements: ^D3D12.INPUT_ELEMENT_DESC, num_input_elements: u32) -> D3D12.GRAPHICS_PIPELINE_STATE_DESC{
 	desc := D3D12.GRAPHICS_PIPELINE_STATE_DESC{
-		pRootSignature = renderer.root_signature,
+		pRootSignature = renderer.pipeline.root_signature,
 		VS = {
 			pShaderBytecode = raw_data(vs_bytecode),
 			BytecodeLength  = uint(len(vs_bytecode)),

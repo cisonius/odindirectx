@@ -70,7 +70,7 @@ gltfMaterialNameMatches::proc(name, decoded_name, json_escaped_name: string) -> 
 }
 
 auditGLTFPrimitive::proc(renderer: ^Renderer, material: ^cgltf.material, has_texcoord0, has_normals, has_base_color_texture: bool, vertex_count: uint, shade_class: f32){
-	audit := &renderer.gltf_import_audit
+	audit := &renderer.gltf_audit.gltf_import
 	audit.primitives += 1
 	if has_normals{
 		audit.normal_primitives += 1
@@ -93,7 +93,7 @@ auditGLTFPrimitive::proc(renderer: ^Renderer, material: ^cgltf.material, has_tex
 }
 
 recordGLTFMaterialAudit::proc(renderer: ^Renderer, name: string, has_normals, has_texcoord0, has_texture: bool, shade_class: f32){
-	for &entry in renderer.gltf_material_audit{
+	for &entry in renderer.gltf_audit.materials{
 		if entry.name == name{
 			entry.primitives += 1
 			if has_normals { entry.normal_primitives += 1 }
@@ -105,7 +105,7 @@ recordGLTFMaterialAudit::proc(renderer: ^Renderer, name: string, has_normals, ha
 
 	name_copy, err := strings.clone(name)
 	assert(err == nil, "Could not store GLTF material audit name")
-	append(&renderer.gltf_material_audit, GLTFMaterialAuditEntry{
+	append(&renderer.gltf_audit.materials, GLTFMaterialAuditEntry{
 		name = name_copy,
 		primitives = 1,
 		normal_primitives = u32(has_normals),
@@ -116,7 +116,7 @@ recordGLTFMaterialAudit::proc(renderer: ^Renderer, name: string, has_normals, ha
 }
 
 queueGLTFImportAudit::proc(renderer: ^Renderer){
-	audit := renderer.gltf_import_audit
+	audit := renderer.gltf_audit.gltf_import
 	import_summary := fmt.aprintf(
 		"GLB read: %d primitives | NORMAL %d (%d vertices) | UV0 %d (%d vertices) | textures %d",
 		audit.primitives,
@@ -130,8 +130,8 @@ queueGLTFImportAudit::proc(renderer: ^Renderer){
 	queueSimpleText(renderer, import_summary, 20, 20, 122)
 
 	queueSimpleText(renderer, "GLB material readback: name | parts | shader class | NORMAL / UV0 / texture", 18, 20, 150)
-	for i in 0..<len(renderer.gltf_material_audit){
-		entry := renderer.gltf_material_audit[i]
+	for i in 0..<len(renderer.gltf_audit.materials){
+		entry := renderer.gltf_audit.materials[i]
 		material_line := fmt.aprintf(
 			"%s | %d | %d | %d / %d / %d",
 			entry.name,
@@ -147,8 +147,8 @@ queueGLTFImportAudit::proc(renderer: ^Renderer){
 }
 
 destroyGLTFImportAudit::proc(renderer: ^Renderer){
-	for &entry in renderer.gltf_material_audit{
+	for &entry in renderer.gltf_audit.materials{
 		delete(entry.name)
 	}
-	delete(renderer.gltf_material_audit)
+	delete(renderer.gltf_audit.materials)
 }

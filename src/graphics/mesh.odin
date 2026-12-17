@@ -94,14 +94,14 @@ drawMesh::proc(renderer: ^Renderer, mesh: Mesh){
 	}
 
 	vertex_view := mesh.vertex_view
-	renderer.command_list->IASetVertexBuffers(0, 1, &vertex_view)
-	renderer.command_list->IASetPrimitiveTopology(mesh.topology)
+	renderer.frame.command_list->IASetVertexBuffers(0, 1, &vertex_view)
+	renderer.frame.command_list->IASetPrimitiveTopology(mesh.topology)
 	if mesh.index_buffer != nil && mesh.index_count > 0{
 		index_view := mesh.index_view
-		renderer.command_list->IASetIndexBuffer(&index_view)
-		renderer.command_list->DrawIndexedInstanced(mesh.index_count, 1, 0, 0, 0)
+		renderer.frame.command_list->IASetIndexBuffer(&index_view)
+		renderer.frame.command_list->DrawIndexedInstanced(mesh.index_count, 1, 0, 0, 0)
 	} else{
-		renderer.command_list->DrawInstanced(mesh.vertex_count, 1, 0, 0)
+		renderer.frame.command_list->DrawInstanced(mesh.vertex_count, 1, 0, 0)
 	}
 }
 

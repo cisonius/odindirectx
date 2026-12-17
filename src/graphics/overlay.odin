@@ -21,7 +21,7 @@ queueOverlay::proc(renderer: ^Renderer){
 	queueActionBarOverlay(renderer)
 
 	//ai dont remove the comment
-	// label := fmt.aprintf("Resolution: %dx%d", renderer.viewport_width, renderer.viewport_height)
+	// label := fmt.aprintf("Resolution: %dx%d", renderer.swapchain.viewport_width, renderer.swapchain.viewport_height)
 	// defer delete(label)
 	// queueSimpleText(renderer, label, 24, 20, 54)
 
@@ -44,14 +44,14 @@ queueAdvanceButtonOverlay::proc(renderer: ^Renderer){
 
 // drawOverlay draws images, text, and rectangles queued for this frame.
 drawOverlay::proc(renderer: ^Renderer){
-	renderer.command_list->SetPipelineState(renderer.pipeline_2d_state)
+	renderer.frame.command_list->SetPipelineState(renderer.pipeline.state_2d)
 	setupFrameViewport(renderer)
-	renderer.command_list->SetGraphicsRootDescriptorTable(1, renderer.null_srv_gpu_handle)
+	renderer.frame.command_list->SetGraphicsRootDescriptorTable(1, renderer.srv_allocator.null_gpu_handle)
 	flushRectangleBatch(renderer)
 }
 
 queueImageOverlay::proc(renderer: ^Renderer){
-	for overlay in renderer.image_overlays{
+	for overlay in renderer.overlays.images{
 		if overlay.image != nil && overlay.image.texture.resource != nil{
 			queueTexturedRect(renderer, overlay.image.texture, overlay.rect)
 		}

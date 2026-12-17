@@ -24,11 +24,11 @@ queueActionBarOverlay::proc(renderer: ^Renderer){
             }
 
             icon_index := int(character.character_id)
-            if icon_index < 0 || icon_index >= len(renderer.character_icons){
+            if icon_index < 0 || icon_index >= len(renderer.overlays.character_icons){
                 break
             }
 
-            icon := renderer.character_icons[icon_index]
+            icon := renderer.overlays.character_icons[icon_index]
             x := start_x
             y := start_y + f32(i) * (slot_height + slot_gap)
             next_actor := i == 0

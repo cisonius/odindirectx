@@ -57,6 +57,11 @@ Texture::struct{
     mip_levels: u16,
 }
 
+TextureMipLevel::struct{
+    pixels: [][4]u8,
+    width, height: u32,
+}
+
 SimpleTextCacheEntry::struct{
 	text: string,
 	size: i32,
