@@ -79,7 +79,7 @@ evictUnusedSimpleText::proc(renderer: ^Renderer){
 			i += 1
 			continue
 		}
-		releaseTexture(renderer, &entry.texture)
+		releaseTexture(&renderer.srv_allocator, &entry.texture)
 		delete(entry.text)
 		last := len(renderer.text.cache) - 1
 		if i != last{

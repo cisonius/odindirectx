@@ -13,7 +13,7 @@ renderPixelArtScene::proc(renderer: ^Renderer, objects: []MeshObject){
 }
 
 beginPixelArtScenePass::proc(renderer: ^Renderer){
-	transitionPixelArtResource(renderer, renderer.pixel_art.scene_color, {.PIXEL_SHADER_RESOURCE}, {.RENDER_TARGET})
+	transitionPixelArtResource(&renderer.frame, renderer.pixel_art.scene_color, {.PIXEL_SHADER_RESOURCE}, {.RENDER_TARGET})
 	renderer.frame.command_list->OMSetRenderTargets(1, &renderer.pixel_art.rtv_handle, win.FALSE, &renderer.pixel_art.dsv_handle)
 	setPixelArtViewport(renderer)
 	clearPixelArtTargets(renderer)
@@ -44,7 +44,7 @@ clearPixelArtTargets::proc(renderer: ^Renderer){
 }
 
 finishPixelArtScenePass::proc(renderer: ^Renderer){
-	transitionPixelArtResource(renderer, renderer.pixel_art.scene_color, {.RENDER_TARGET}, {.PIXEL_SHADER_RESOURCE})
+	transitionPixelArtResource(&renderer.frame, renderer.pixel_art.scene_color, {.RENDER_TARGET}, {.PIXEL_SHADER_RESOURCE})
 }
 
 drawPixelArtComposite::proc(renderer: ^Renderer){
@@ -81,18 +81,18 @@ drawFullscreenTriangle::proc(renderer: ^Renderer){
 }
 
 storePixelArtHistory::proc(renderer: ^Renderer){
-	transitionPixelArtResource(renderer, renderer.pixel_art.scene_color, {.PIXEL_SHADER_RESOURCE}, {.COPY_SOURCE})
+	transitionPixelArtResource(&renderer.frame, renderer.pixel_art.scene_color, {.PIXEL_SHADER_RESOURCE}, {.COPY_SOURCE})
 	if renderer.pixel_art.history_valid {
-		transitionPixelArtResource(renderer, renderer.pixel_art.history_color, {.PIXEL_SHADER_RESOURCE}, {.COPY_DEST})
+		transitionPixelArtResource(&renderer.frame, renderer.pixel_art.history_color, {.PIXEL_SHADER_RESOURCE}, {.COPY_DEST})
 	}
 	renderer.frame.command_list->CopyResource(renderer.pixel_art.history_color, renderer.pixel_art.scene_color)
 
-	transitionPixelArtResource(renderer, renderer.pixel_art.scene_color, {.COPY_SOURCE}, {.PIXEL_SHADER_RESOURCE})
-	transitionPixelArtResource(renderer, renderer.pixel_art.history_color, {.COPY_DEST}, {.PIXEL_SHADER_RESOURCE})
+	transitionPixelArtResource(&renderer.frame, renderer.pixel_art.scene_color, {.COPY_SOURCE}, {.PIXEL_SHADER_RESOURCE})
+	transitionPixelArtResource(&renderer.frame, renderer.pixel_art.history_color, {.COPY_DEST}, {.PIXEL_SHADER_RESOURCE})
 	renderer.pixel_art.history_valid = true
 }
 
-transitionPixelArtResource::proc(renderer: ^Renderer, resource: ^D3D12.IResource, before, after: D3D12.RESOURCE_STATES){
+transitionPixelArtResource::proc(frame: ^FrameState, resource: ^D3D12.IResource, before, after: D3D12.RESOURCE_STATES){
 	// D3D12 requires a barrier whenever a texture changes how the GPU will use it.
 	barrier := D3D12.RESOURCE_BARRIER{
 		Type = .TRANSITION,
@@ -104,7 +104,7 @@ transitionPixelArtResource::proc(renderer: ^Renderer, resource: ^D3D12.IResource
 			StateAfter = after,
 		},
 	}
-	renderer.frame.command_list->ResourceBarrier(1, &barrier)
+	frame.command_list->ResourceBarrier(1, &barrier)
 }
 
 backBufferRTV::proc(renderer: ^Renderer) -> D3D12.CPU_DESCRIPTOR_HANDLE{

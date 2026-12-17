@@ -6,7 +6,6 @@ import D3D12 "vendor:directx/d3d12"
 
 DEFAULT_CAMERA_DISTANCE::15
 
-// init creates the renderer and its Direct3D resources for a window.
 init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
 	renderer: Renderer
 	renderer.swapchain.viewport_width = width
@@ -249,7 +248,7 @@ createPixelArtTarget::proc(renderer: ^Renderer){
 	renderer.device->CreateRenderTargetView(renderer.pixel_art.scene_color, nil, renderer.pixel_art.rtv_handle)
 
 	cpu_srv: D3D12.CPU_DESCRIPTOR_HANDLE
-	allocateSRV(renderer, &cpu_srv, &renderer.pixel_art.scene_srv_gpu_handle)
+	allocateSRV(&renderer.srv_allocator, &cpu_srv, &renderer.pixel_art.scene_srv_gpu_handle)
 	heap_start: D3D12.GPU_DESCRIPTOR_HANDLE
 	renderer.srv_allocator.heap->GetGPUDescriptorHandleForHeapStart(&heap_start)
 	renderer.pixel_art.scene_srv_descriptor_index = u32((renderer.pixel_art.scene_srv_gpu_handle.ptr - heap_start.ptr) / u64(renderer.srv_allocator.descriptor_size))
@@ -267,7 +266,7 @@ createPixelArtTarget::proc(renderer: ^Renderer){
 	hr = renderer.device->CreateCommittedResource(&history_heap_properties, {}, &history_desc, {.COPY_DEST}, nil, D3D12.IResource_UUID, transmute(^rawptr)(&renderer.pixel_art.history_color))
 	assert(hr >= 0, "Failed to create pixel-art history buffer")
 	history_cpu_srv: D3D12.CPU_DESCRIPTOR_HANDLE
-	allocateSRV(renderer, &history_cpu_srv, &renderer.pixel_art.history_srv_gpu_handle)
+	allocateSRV(&renderer.srv_allocator, &history_cpu_srv, &renderer.pixel_art.history_srv_gpu_handle)
 	renderer.srv_allocator.heap->GetGPUDescriptorHandleForHeapStart(&heap_start)
 	renderer.pixel_art.history_srv_descriptor_index = u32((renderer.pixel_art.history_srv_gpu_handle.ptr - heap_start.ptr) / u64(renderer.srv_allocator.descriptor_size))
 	renderer.device->CreateShaderResourceView(renderer.pixel_art.history_color, &srv_desc, history_cpu_srv)

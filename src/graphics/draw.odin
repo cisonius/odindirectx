@@ -6,10 +6,10 @@ import linalg "core:math/linalg"
 draw::proc(renderer: ^Renderer, objects: []MeshObject){
 	renderer.animation.frame_index += 1
 	
-	updateSceneAnimation(renderer, objects)
+	updateSceneAnimation(&renderer.animation, objects)
 	queueOverlay(renderer)
 	
-	updateCameraControls(renderer, renderer.camera.controls)
+	updateCameraControls(&renderer.camera, renderer.camera.controls)
 
 	beginFrame(renderer)
 	renderPixelArtScene(renderer, objects)
@@ -19,11 +19,11 @@ draw::proc(renderer: ^Renderer, objects: []MeshObject){
 	endFrame(renderer)
 }
 
-updateSceneAnimation::proc(renderer: ^Renderer, objects: []MeshObject){
+updateSceneAnimation::proc(animation: ^AnimationState, objects: []MeshObject){
 	if wasKeyPressed(u32(' ')) {
-		renderer.animation.spin_paused = !renderer.animation.spin_paused
+		animation.spin_paused = !animation.spin_paused
 	}
-	if !renderer.animation.spin_paused{
+	if !animation.spin_paused{
 		for &object in objects {
 			for &instance in object.meshes {
 				rotateMesh(&instance, 0.5)
@@ -46,7 +46,7 @@ drawMeshInstances::proc(renderer: ^Renderer, meshes: []MeshInstance, view_projec
 		}
 
 		renderer.frame.command_list->SetGraphicsRootDescriptorTable(1, texture_handle)
-		drawMesh(renderer, instance.mesh)
+		drawMesh(&renderer.frame, instance.mesh)
 	}
 }
 
@@ -63,7 +63,7 @@ drawImage::proc(renderer: ^Renderer, image: ^MeshInstance){
 		texture_handle = image.texture.srv_gpu_handle
 	}
 	renderer.frame.command_list->SetGraphicsRootDescriptorTable(1, texture_handle)
-	drawMesh(renderer, image.mesh)
+	drawMesh(&renderer.frame, image.mesh)
 }
 
 makeViewProjection::proc(renderer: ^Renderer) -> linalg.Matrix4f32{

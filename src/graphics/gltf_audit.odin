@@ -69,8 +69,8 @@ gltfMaterialNameMatches::proc(name, decoded_name, json_escaped_name: string) -> 
 	return name == decoded_name || name == json_escaped_name
 }
 
-auditGLTFPrimitive::proc(renderer: ^Renderer, material: ^cgltf.material, has_texcoord0, has_normals, has_base_color_texture: bool, vertex_count: uint, shade_class: f32){
-	audit := &renderer.gltf_audit.gltf_import
+auditGLTFPrimitive::proc(audit_state: ^GLTFAuditState, material: ^cgltf.material, has_texcoord0, has_normals, has_base_color_texture: bool, vertex_count: uint, shade_class: f32){
+	audit := &audit_state.gltf_import
 	audit.primitives += 1
 	if has_normals{
 		audit.normal_primitives += 1
@@ -84,16 +84,16 @@ auditGLTFPrimitive::proc(renderer: ^Renderer, material: ^cgltf.material, has_tex
 		audit.textured_primitives += 1
 	}
 	if material == nil || material.name == nil{
-		recordGLTFMaterialAudit(renderer, "<unnamed>", has_normals, has_texcoord0, has_base_color_texture, shade_class)
+		recordGLTFMaterialAudit(audit_state, "<unnamed>", has_normals, has_texcoord0, has_base_color_texture, shade_class)
 		return
 	}
 
 	name := string(material.name)
-	recordGLTFMaterialAudit(renderer, name, has_normals, has_texcoord0, has_base_color_texture, shade_class)
+	recordGLTFMaterialAudit(audit_state, name, has_normals, has_texcoord0, has_base_color_texture, shade_class)
 }
 
-recordGLTFMaterialAudit::proc(renderer: ^Renderer, name: string, has_normals, has_texcoord0, has_texture: bool, shade_class: f32){
-	for &entry in renderer.gltf_audit.materials{
+recordGLTFMaterialAudit::proc(audit_state: ^GLTFAuditState, name: string, has_normals, has_texcoord0, has_texture: bool, shade_class: f32){
+	for &entry in audit_state.materials{
 		if entry.name == name{
 			entry.primitives += 1
 			if has_normals { entry.normal_primitives += 1 }
@@ -105,7 +105,7 @@ recordGLTFMaterialAudit::proc(renderer: ^Renderer, name: string, has_normals, ha
 
 	name_copy, err := strings.clone(name)
 	assert(err == nil, "Could not store GLTF material audit name")
-	append(&renderer.gltf_audit.materials, GLTFMaterialAuditEntry{
+	append(&audit_state.materials, GLTFMaterialAuditEntry{
 		name = name_copy,
 		primitives = 1,
 		normal_primitives = u32(has_normals),
@@ -146,9 +146,9 @@ queueGLTFImportAudit::proc(renderer: ^Renderer){
 	}
 }
 
-destroyGLTFImportAudit::proc(renderer: ^Renderer){
-	for &entry in renderer.gltf_audit.materials{
+destroyGLTFImportAudit::proc(audit_state: ^GLTFAuditState){
+	for &entry in audit_state.materials{
 		delete(entry.name)
 	}
-	delete(renderer.gltf_audit.materials)
+	delete(audit_state.materials)
 }

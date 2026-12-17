@@ -98,5 +98,5 @@ queueTexturedRectUV::proc(renderer: ^Renderer, texture: Texture, rect: Rect2D, u
 		{{right, bottom, 0}, white, {u1, v1}, 1, {0, 0, -1}},
 		{{left, bottom, 0}, white, {u0, v1}, 1, {0, 0, -1}},
 	}
-	appendRectangleVertices(renderer, vertices[:], texture.srv_gpu_handle)
+	appendRectangleVertices(&renderer.rectangle_batch, vertices[:], texture.srv_gpu_handle)
 }

@@ -77,7 +77,7 @@ buildMeshInstance::proc(renderer: ^Renderer, primitive: ^cgltf.primitive) -> Mes
     }
 
     shade_class := classifyGLTFMaterial(primitive.material)
-    auditGLTFPrimitive(renderer, primitive.material, texcoords != nil, normals != nil, texture.resource != nil, positions.count, shade_class)
+    auditGLTFPrimitive(&renderer.gltf_audit, primitive.material, texcoords != nil, normals != nil, texture.resource != nil, positions.count, shade_class)
 
     return MeshInstance{
         mesh = primitive_mesh,

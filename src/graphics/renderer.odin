@@ -24,20 +24,20 @@ Renderer::struct{
 	gltf_audit: GLTFAuditState,
 }
 
-allocateSRV::proc(renderer: ^Renderer, cpu: ^D3D12.CPU_DESCRIPTOR_HANDLE, gpu: ^D3D12.GPU_DESCRIPTOR_HANDLE){
-    renderer.srv_allocator.heap->GetCPUDescriptorHandleForHeapStart(cpu)
-    renderer.srv_allocator.heap->GetGPUDescriptorHandleForHeapStart(gpu)
+allocateSRV::proc(allocator: ^SRVAllocator, cpu: ^D3D12.CPU_DESCRIPTOR_HANDLE, gpu: ^D3D12.GPU_DESCRIPTOR_HANDLE){
+    allocator.heap->GetCPUDescriptorHandleForHeapStart(cpu)
+    allocator.heap->GetGPUDescriptorHandleForHeapStart(gpu)
 
 	descriptor_index: u32
-	if len(renderer.srv_allocator.free_descriptors) > 0{
-		descriptor_index = renderer.srv_allocator.free_descriptors[len(renderer.srv_allocator.free_descriptors)-1]
-		pop(&renderer.srv_allocator.free_descriptors)
+	if len(allocator.free_descriptors) > 0{
+		descriptor_index = allocator.free_descriptors[len(allocator.free_descriptors)-1]
+		pop(&allocator.free_descriptors)
 	} else{
-		assert(renderer.srv_allocator.next_descriptor < renderer.srv_allocator.capacity, "DX12 SRV descriptor heap is full")
-		descriptor_index = renderer.srv_allocator.next_descriptor
-		renderer.srv_allocator.next_descriptor += 1
+		assert(allocator.next_descriptor < allocator.capacity, "DX12 SRV descriptor heap is full")
+		descriptor_index = allocator.next_descriptor
+		allocator.next_descriptor += 1
 	}
-	offset := u64(descriptor_index) * u64(renderer.srv_allocator.descriptor_size)
+	offset := u64(descriptor_index) * u64(allocator.descriptor_size)
 
     cpu.ptr += D3D12.SIZE_T(offset)
     gpu.ptr += offset
@@ -201,7 +201,7 @@ createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height:
 
     cpu_srv: D3D12.CPU_DESCRIPTOR_HANDLE
     gpu_srv: D3D12.GPU_DESCRIPTOR_HANDLE
-    allocateSRV(renderer, &cpu_srv, &gpu_srv)
+    allocateSRV(&renderer.srv_allocator, &cpu_srv, &gpu_srv)
 	srv_heap_gpu_base: D3D12.GPU_DESCRIPTOR_HANDLE
 	renderer.srv_allocator.heap->GetGPUDescriptorHandleForHeapStart(&srv_heap_gpu_base)
 	descriptor_index := u32((gpu_srv.ptr - srv_heap_gpu_base.ptr) / u64(renderer.srv_allocator.descriptor_size))
@@ -229,10 +229,10 @@ createTextureFromRGBA::proc(renderer: ^Renderer, pixels: [][4]u8, width, height:
     }
 }
 
-releaseTexture::proc(renderer: ^Renderer, texture: ^Texture){
+releaseTexture::proc(allocator: ^SRVAllocator, texture: ^Texture){
 	if texture.resource != nil{
 		texture.resource->Release()
-		append(&renderer.srv_allocator.free_descriptors, texture.srv_descriptor_index)
+		append(&allocator.free_descriptors, texture.srv_descriptor_index)
 	}
 	texture^ = {}
 }
@@ -252,7 +252,7 @@ queueRect::proc(renderer: ^Renderer, rect: Rect2D){
 		{{left, bottom, 0}, rect.color, {0, 0}, 0, {0, 0, -1}},
 	}
 
-	appendRectangleVertices(renderer, vertices[:], renderer.srv_allocator.null_gpu_handle)
+	appendRectangleVertices(&renderer.rectangle_batch, vertices[:], renderer.srv_allocator.null_gpu_handle)
 }
 
 queueTexturedRect::proc(renderer: ^Renderer, texture: Texture, rect: Rect2D){
@@ -271,15 +271,14 @@ queueTexturedRect::proc(renderer: ^Renderer, texture: Texture, rect: Rect2D){
 		{{left, bottom, 0}, white, {0, 1}, 1, {0, 0, -1}},
 	}
 
-	appendRectangleVertices(renderer, vertices[:], texture.srv_gpu_handle)
+	appendRectangleVertices(&renderer.rectangle_batch, vertices[:], texture.srv_gpu_handle)
 }
 
-appendRectangleVertices::proc(renderer: ^Renderer, vertices: []Vertex, texture: D3D12.GPU_DESCRIPTOR_HANDLE){
+appendRectangleVertices::proc(batch: ^RectangleBatch, vertices: []Vertex, texture: D3D12.GPU_DESCRIPTOR_HANDLE){
 	if len(vertices) == 0{
 		return
 	}
 
-	batch := &renderer.rectangle_batch
 	needs_new_command := len(batch.commands) == 0
 	if !needs_new_command{
 		last := &batch.commands[len(batch.commands)-1]
@@ -436,10 +435,10 @@ destroy::proc(renderer: ^Renderer){
 	delete(renderer.text.cache)
 	delete(renderer.overlays.images)
 	for &icon in renderer.overlays.character_icons{
-		releaseTexture(renderer, &icon)
+		releaseTexture(&renderer.srv_allocator, &icon)
 	}
 	delete(renderer.overlays.character_icons)
-	destroyGLTFImportAudit(renderer)
+	destroyGLTFImportAudit(&renderer.gltf_audit)
 	delete(renderer.srv_allocator.free_descriptors)
 	if renderer.rectangle_batch.upload_buffer != nil { renderer.rectangle_batch.upload_buffer->Release() }
 	if renderer.pixel_art.depth_buffer != nil { renderer.pixel_art.depth_buffer->Release() }

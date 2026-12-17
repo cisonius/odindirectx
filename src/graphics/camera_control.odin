@@ -27,19 +27,19 @@ DEFAULT_CAMERA_CONTROLS :: CameraControlBindings{
     max_y = 3.0,
 }
 
-updateCameraControls::proc(renderer: ^Renderer, controls: CameraControlBindings){
-    if isKeyDown(controls.move_left)  { renderer.camera.offset[0] -= controls.pan_speed }
-    if isKeyDown(controls.move_right) { renderer.camera.offset[0] += controls.pan_speed }
-    if isKeyDown(controls.move_up)    { renderer.camera.offset[1] += controls.pan_speed }
-    if isKeyDown(controls.move_down)  { renderer.camera.offset[1] -= controls.pan_speed }
+updateCameraControls::proc(camera: ^CameraState, controls: CameraControlBindings){
+    if isKeyDown(controls.move_left)  { camera.offset[0] -= controls.pan_speed }
+    if isKeyDown(controls.move_right) { camera.offset[0] += controls.pan_speed }
+    if isKeyDown(controls.move_up)    { camera.offset[1] += controls.pan_speed }
+    if isKeyDown(controls.move_down)  { camera.offset[1] -= controls.pan_speed }
 
-    renderer.camera.offset[0] = min(max(renderer.camera.offset[0], -controls.max_x), -controls.min_x)
-    renderer.camera.offset[1] = min(max(renderer.camera.offset[1], -controls.max_y), -controls.min_y)
+    camera.offset[0] = min(max(camera.offset[0], -controls.max_x), -controls.min_x)
+    camera.offset[1] = min(max(camera.offset[1], -controls.max_y), -controls.min_y)
 
-    if isKeyDown(controls.move_z_negative) { renderer.camera.distance -= controls.move_z_speed }
-    if isKeyDown(controls.move_z_positive) { renderer.camera.distance += controls.move_z_speed }
+    if isKeyDown(controls.move_z_negative) { camera.distance -= controls.move_z_speed }
+    if isKeyDown(controls.move_z_positive) { camera.distance += controls.move_z_speed }
 
     wheel_delta := mouseWheelDelta()
-    renderer.camera.distance -= f32(wheel_delta) / 120.0 * controls.wheel_z_step
-    renderer.camera.distance = min(max(renderer.camera.distance, controls.min_z), controls.max_z)
+    camera.distance -= f32(wheel_delta) / 120.0 * controls.wheel_z_step
+    camera.distance = min(max(camera.distance, controls.min_z), controls.max_z)
 }
