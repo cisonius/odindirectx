@@ -11,20 +11,19 @@ Image_Data::struct{
     pixels: [][4]u8,
 }
 
-load_prebuilt_image::proc(resource_name: string) -> Image_Data{
+load_prebuilt_image::proc(image_name: string) -> Image_Data{
     encoded: []u8
-    switch resource_name{
-        case "BALTIMORE_PNG":
-            encoded = BALTIMORE_RGBA
-        case "ANIS_BUNNY_PNG":
-            encoded = ANIS_BUNNY_RGBA
-        case "OBSIDIAN_PNG":
-            encoded = OBSIDIAN_RGBA
-        case "VAMPIRE_HEALER_PNG":
-            encoded = VAMPIRE_HEALER_RGBA
-        case:
-            panic("Unknown prebuilt image name")
+    found := false
+    for asset in PREBUILT_IMAGES{
+        if len(asset.name) != len(image_name) + len(".rgba"){continue}
+        if asset.name[:len(image_name)] != image_name{continue}
+        if asset.name[len(image_name):] != ".rgba"{continue}
+
+        encoded = asset.data
+        found = true
+        break
     }
+    assert(found, "Prebuilt image was not found in generated/images")
 
     assert(len(encoded) >= 8, "Prebuilt image data is truncated")
     width := int(read_u32_le(encoded[0:4]))

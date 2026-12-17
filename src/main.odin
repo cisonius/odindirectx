@@ -2,7 +2,6 @@ package main
 
 import win "core:sys/windows"
 import gx "graphics"
-import linalg "core:math/linalg"
 import game "game"
 
 TITLE :: "Odin DirectX Engine"
@@ -11,8 +10,7 @@ HEIGHT :: 1080
 DARK_TITLE_BAR :: 1
 
 main::proc(){
-    instance := win.HINSTANCE(win.GetModuleHandleW(nil))
-    icon := win.HICON(win.LoadImageW(instance, win.L("APP_ICON"), win.IMAGE_ICON, 64, 64, 0))
+    icon := loadEmbeddedIcon()
     hwnd := createWindow(TITLE, WIDTH, HEIGHT, DARK_TITLE_BAR, icon)
 
     renderer := gx.init(hwnd, WIDTH, HEIGHT)
@@ -32,6 +30,15 @@ main::proc(){
 
     state.loading = false
     runMessageLoop(&state)
+}
+
+ICON_BYTES::#load("../generated/icon/icon64.bin")
+
+loadEmbeddedIcon::proc() -> win.HICON {
+    assert(len(ICON_BYTES) > 0, "Preprocessed icon data is empty")
+    icon := win.CreateIconFromResourceEx(transmute(win.PBYTE)raw_data(ICON_BYTES), win.DWORD(len(ICON_BYTES)), win.TRUE, 0x00030000, 64, 64, win.LR_DEFAULTCOLOR)
+    assert(icon != nil, "Could not create icon from embedded ICO data")
+    return icon
 }
 
 advanceActionButton :: proc(game_state: ^game.GameState){

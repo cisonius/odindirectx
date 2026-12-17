@@ -27,7 +27,7 @@ init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
 	createCompositePipelineState(&renderer)
 	renderer.simple_text_font_handle = loadSimpleTextFont()
 
-	append(&renderer.character_icons, loadPng(&renderer, "VAMPIRE_HEALER_PNG", true)) //TODO: shouldn't stay here long term
+	append(&renderer.character_icons, loadPng(&renderer, "VAMPIRE_HEALER.png", true)) //TODO: shouldn't stay here long term
 
 	return renderer
 }
