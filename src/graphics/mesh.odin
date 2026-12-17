@@ -3,10 +3,10 @@ package graphics
 import D3D12 "vendor:directx/d3d12"
 import linalg "core:math/linalg"
 
-FLOOR_GRID_HALF_EXTENT :: 16
+FLOOR_GRID_HALF_EXTENT :: 50
 FLOOR_GRID_HEIGHT :: 0.002
 
-createFloorGrid :: proc(renderer: ^Renderer) -> Mesh {
+createFloorGrid::proc(renderer: ^Renderer) -> Mesh{
 	extent: f32 = FLOOR_GRID_HALF_EXTENT
 	height: f32 = FLOOR_GRID_HEIGHT
 	white := [4]f32{1, 1, 1, 1}
