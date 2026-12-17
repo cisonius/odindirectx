@@ -8,6 +8,8 @@ PIXEL_RENDER_SCALE :: 2
 PIXEL_HISTORY_WEIGHT :: 0.25
 LOGICAL_SIZE :: [2]f32{1920, 1080}
 MAX_CACHED_SIMPLE_TEXTS :: 256
+SHADE_CLASS_TOON :: 0
+SHADE_CLASS_GRID :: 3
 
 Vertex::struct{
 	position: [3]f32,
@@ -108,7 +110,7 @@ PixelArtTargets::struct{
 }
 
 CameraState::struct{
-	distance: f32,
-	offset: [2]f32,
+	position: [3]f32,
+	yaw, pitch: f32,
 	controls: CameraControlBindings,
 }

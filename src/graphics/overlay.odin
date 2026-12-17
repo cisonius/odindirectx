@@ -10,6 +10,7 @@ FPSTracker::struct{
 	frame_count: i32,
 	fps: i32,
 	initialized: bool,
+	camera_label: string,
 }
 
 fps_tracker: FPSTracker
@@ -64,15 +65,23 @@ queueFpsTracker::proc(renderer: ^Renderer){
 	if !fps_tracker.initialized{
 		fps_tracker.last_sample = now
 		fps_tracker.initialized = true
+		fps_tracker.camera_label = formatCameraReadout(renderer, fps_tracker.fps)
 	} else{
 		elapsed_ns := time.duration_nanoseconds(time.tick_diff(fps_tracker.last_sample, now))
 		if elapsed_ns >= FPS_UPDATE_INTERVAL_NS{
 			fps_tracker.fps = i32(f64(fps_tracker.frame_count) * 1_000_000_000 / f64(elapsed_ns))
 			fps_tracker.frame_count = 0
 			fps_tracker.last_sample = now
+			delete(fps_tracker.camera_label)
+			fps_tracker.camera_label = formatCameraReadout(renderer, fps_tracker.fps)
 		}
 	}
-	label := fmt.aprintf("FPS: %d", fps_tracker.fps)
-	defer delete(label)
-	queueSimpleText(renderer, label, 24, 20, 20)
+	queueSimpleText(renderer, fps_tracker.camera_label, 24, 20, 20)
+}
+
+formatCameraReadout :: proc(renderer: ^Renderer, fps: i32) -> string {
+	direction := cameraForward(renderer.camera)
+	return fmt.aprintf("FPS %d | POS %.1f %.1f %.1f | DIR %.2f %.2f %.2f", fps,
+		renderer.camera.position[0], renderer.camera.position[1], renderer.camera.position[2],
+		direction[0], direction[1], direction[2])
 }

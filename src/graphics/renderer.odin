@@ -21,6 +21,7 @@ Renderer::struct{
 	animation: AnimationState,
 
 	camera: CameraState,
+	floor_grid: Mesh,
 	gltf_audit: GLTFAuditState,
 }
 
@@ -428,6 +429,7 @@ destroy::proc(renderer: ^Renderer){
 	if renderer.command_queue != nil && renderer.frame.fence != nil {
 		wait_for_gpu(renderer)
 	}
+	destroyMesh(&renderer.floor_grid)
 	for &entry in renderer.text.cache{
 		if entry.texture.resource != nil { entry.texture.resource->Release() }
 		delete(entry.text)

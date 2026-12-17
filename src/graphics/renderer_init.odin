@@ -4,13 +4,12 @@ import win "core:sys/windows"
 import DXGI "vendor:directx/dxgi"
 import D3D12 "vendor:directx/d3d12"
 
-DEFAULT_CAMERA_DISTANCE::15
-
 init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
 	renderer: Renderer
 	renderer.swapchain.viewport_width = width
 	renderer.swapchain.viewport_height = height
-	renderer.camera.distance = DEFAULT_CAMERA_DISTANCE
+	renderer.camera.position = {0, 2.0, 8}
+	renderer.camera.pitch = 0.55
 	renderer.camera.controls = DEFAULT_CAMERA_CONTROLS
 
 	createDevice(&renderer)
@@ -24,6 +23,7 @@ init::proc(hwnd: win.HWND, width, height: u32) -> Renderer{
 	create3DPipelineState(&renderer)
 	createCompositePipelineState(&renderer)
 	createPixelArtTarget(&renderer)
+	renderer.floor_grid = createFloorGrid(&renderer)
 	renderer.text.font_handle = loadSimpleTextFont()
 
 	append(&renderer.overlays.character_icons, loadPng(&renderer, "VAMPIRE_HEALER.png", true)) //TODO: shouldn't stay here long term

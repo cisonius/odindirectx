@@ -122,7 +122,12 @@ compileShaderIfChanged::proc(input_path: string, output_path: string, cache_path
 
     hr := compiler.Compile(raw_data(source), uint(len(source)), source_name, nil, nil, "main", target, 0, 0, &shader, &errors)
 
-    if errors != nil{errors->Release()}
+    if errors != nil{
+        message := string(([^]u8)(errors->GetBufferPointer())[:int(errors->GetBufferSize())])
+        color := ANSI_RED if hr < 0 else ANSI_GRAY
+        fmt.printfln("%s%s%s", color, message, ANSI_RESET)
+        errors->Release()
+    }
 
     if hr < 0 {panic("HLSL compilation failed")}
     defer shader->Release()

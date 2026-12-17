@@ -3,6 +3,26 @@ package graphics
 import D3D12 "vendor:directx/d3d12"
 import linalg "core:math/linalg"
 
+FLOOR_GRID_HALF_EXTENT :: 16
+FLOOR_GRID_HEIGHT :: 0.002
+
+createFloorGrid :: proc(renderer: ^Renderer) -> Mesh {
+	extent: f32 = FLOOR_GRID_HALF_EXTENT
+	height: f32 = FLOOR_GRID_HEIGHT
+	white := [4]f32{1, 1, 1, 1}
+	up := [3]f32{0, 1, 0}
+	vertices := [4]Vertex{
+		{{-extent, height, -extent}, white, {}, 0, up},
+		{{ extent, height, -extent}, white, {}, 0, up},
+		{{ extent, height,  extent}, white, {}, 0, up},
+		{{-extent, height,  extent}, white, {}, 0, up},
+	}
+	indices := [6]u32{0, 1, 2, 0, 2, 3}
+	mesh, ok := createMesh(renderer, vertices[:], indices[:])
+	assert(ok, "Failed to create floor grid mesh")
+	return mesh
+}
+
 rotateMesh::proc(instance: ^MeshInstance, degrees_y: f32){
 	angle_radians := degrees_y * f32(linalg.PI / 180.0)
 	rotation := linalg.matrix4_rotate(

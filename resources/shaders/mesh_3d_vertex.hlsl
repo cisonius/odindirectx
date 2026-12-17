@@ -18,6 +18,7 @@ struct VS_OUTPUT{
     float2 texcoord : TEXCOORD;
     float  textured : TEXTURED;
     float3 normal   : NORMAL;
+    float3 world_position : WORLDPOSITION;
     float  shade_class : SHADECLASS;
 };
 
@@ -29,6 +30,7 @@ VS_OUTPUT main(VS_INPUT input){
     output.texcoord = input.texcoord;
     output.textured = input.textured;
     output.normal = normalize(mul((float3x3)model, input.normal));
+    output.world_position = mul(model, float4(input.position, 1.0)).xyz;
     output.shade_class = shade_class;
 
     return output;

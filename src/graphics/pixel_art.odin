@@ -2,6 +2,7 @@ package graphics
 
 import win "core:sys/windows"
 import D3D12 "vendor:directx/d3d12"
+import linalg "core:math/linalg"
 
 renderPixelArtScene::proc(renderer: ^Renderer, objects: []MeshObject){
 	view_projection := makeViewProjection(renderer)
@@ -9,6 +10,7 @@ renderPixelArtScene::proc(renderer: ^Renderer, objects: []MeshObject){
 	for object in objects {
 		drawMeshInstances(renderer, object.meshes, view_projection)
 	}
+	drawFloorGrid(renderer, view_projection)
 	finishPixelArtScenePass(renderer)
 }
 
@@ -17,6 +19,17 @@ beginPixelArtScenePass::proc(renderer: ^Renderer){
 	renderer.frame.command_list->OMSetRenderTargets(1, &renderer.pixel_art.rtv_handle, win.FALSE, &renderer.pixel_art.dsv_handle)
 	setPixelArtViewport(renderer)
 	clearPixelArtTargets(renderer)
+}
+
+drawFloorGrid::proc(renderer: ^Renderer, view_projection: linalg.Matrix4f32){
+	camera_position := renderer.camera.position
+	grid := MeshInstance{
+		mesh = renderer.floor_grid,
+		transform = linalg.matrix4_translate(linalg.Vector3f32{camera_position[0], 0, camera_position[2]}),
+		shade_class = SHADE_CLASS_GRID,
+	}
+	instances := [1]MeshInstance{grid}
+	drawMeshInstances(renderer, instances[:], view_projection)
 }
 
 setPixelArtViewport::proc(renderer: ^Renderer){

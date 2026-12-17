@@ -7,9 +7,8 @@ draw::proc(renderer: ^Renderer, objects: []MeshObject){
 	renderer.animation.frame_index += 1
 	
 	updateSceneAnimation(&renderer.animation, objects)
-	queueOverlay(renderer)
-	
 	updateCameraControls(&renderer.camera, renderer.camera.controls)
+	queueOverlay(renderer)
 
 	beginFrame(renderer)
 	renderPixelArtScene(renderer, objects)
@@ -31,51 +30,42 @@ updateSceneAnimation::proc(animation: ^AnimationState, objects: []MeshObject){
 		}
 	}
 }
+// Root-constant layout of b0 for the 3D pipeline, in 32-bit values.
+ROOT_CONSTANT_MVP         :: 0   // float4x4 view_projection * model
+ROOT_CONSTANT_MODEL       :: 16  // float4x4 model
+ROOT_CONSTANT_SHADE_CLASS :: 32  // float
+ROOT_CONSTANT_CAMERA_POS  :: 33  // float3
 
 drawMeshInstances::proc(renderer: ^Renderer, meshes: []MeshInstance, view_projection: linalg.Matrix4f32){
-	renderer.frame.command_list->SetGraphicsRootSignature(renderer.pipeline.root_signature)
-	renderer.frame.command_list->SetPipelineState(renderer.pipeline.state_3d)
+	bind3DPipeline(renderer)
 	for &instance in meshes{
-		model_view_projection := view_projection * instance.transform
-		renderer.frame.command_list->SetGraphicsRoot32BitConstants(0, 16, &model_view_projection[0, 0], 0)
-		renderer.frame.command_list->SetGraphicsRoot32BitConstants(0, 16, &instance.transform[0, 0], 16)
-		renderer.frame.command_list->SetGraphicsRoot32BitConstants(0, 1, &instance.shade_class, 32)
-		texture_handle := renderer.srv_allocator.null_gpu_handle
-		if instance.texture.resource != nil{
-			texture_handle = instance.texture.srv_gpu_handle
-		}
-
-		renderer.frame.command_list->SetGraphicsRootDescriptorTable(1, texture_handle)
-		drawMesh(&renderer.frame, instance.mesh)
+		drawMeshInstance(renderer, &instance, view_projection)
 	}
 }
 
 drawImage::proc(renderer: ^Renderer, image: ^MeshInstance){
-	view_projection := makeViewProjection(renderer)
-	renderer.frame.command_list->SetGraphicsRootSignature(renderer.pipeline.root_signature)
-	renderer.frame.command_list->SetPipelineState(renderer.pipeline.state_3d)
-	model_view_projection := view_projection * image.transform
-	renderer.frame.command_list->SetGraphicsRoot32BitConstants(0, 16, &model_view_projection[0, 0], 0)
-	renderer.frame.command_list->SetGraphicsRoot32BitConstants(0, 16, &image.transform[0, 0], 16)
-	renderer.frame.command_list->SetGraphicsRoot32BitConstants(0, 1, &image.shade_class, 32)
-	texture_handle := renderer.srv_allocator.null_gpu_handle
-	if image.texture.resource != nil {
-		texture_handle = image.texture.srv_gpu_handle
-	}
-	renderer.frame.command_list->SetGraphicsRootDescriptorTable(1, texture_handle)
-	drawMesh(&renderer.frame, image.mesh)
+	bind3DPipeline(renderer)
+	drawMeshInstance(renderer, image, makeViewProjection(renderer))
 }
 
-makeViewProjection::proc(renderer: ^Renderer) -> linalg.Matrix4f32{
-    aspect := f32(renderer.swapchain.viewport_width) / f32(renderer.swapchain.viewport_height)
-    projection := linalg.matrix4_perspective(f32(1.0472), aspect, f32(0.1), f32(100.0), false)
+bind3DPipeline::proc(renderer: ^Renderer){
+	renderer.frame.command_list->SetGraphicsRootSignature(renderer.pipeline.root_signature)
+	renderer.frame.command_list->SetPipelineState(renderer.pipeline.state_3d)
+}
 
-    // Odin's perspective helper uses -1..1 clip depth.
-    // Remap that to Direct3D's 0..1 clip depth.
-    depth_remap := linalg.MATRIX4F32_IDENTITY
-    depth_remap[2, 2] = 0.5
-    depth_remap[2, 3] = 0.5
+drawMeshInstance::proc(renderer: ^Renderer, instance: ^MeshInstance, view_projection: linalg.Matrix4f32){
+	command_list := renderer.frame.command_list
 
-	view := linalg.matrix4_translate(linalg.Vector3f32{renderer.camera.offset[0], renderer.camera.offset[1], renderer.camera.distance})
-	return depth_remap * projection * view
+	model_view_projection := view_projection * instance.transform
+	command_list->SetGraphicsRoot32BitConstants(0, 16, &model_view_projection[0, 0], ROOT_CONSTANT_MVP)
+	command_list->SetGraphicsRoot32BitConstants(0, 16, &instance.transform[0, 0], ROOT_CONSTANT_MODEL)
+	command_list->SetGraphicsRoot32BitConstants(0, 1, &instance.shade_class, ROOT_CONSTANT_SHADE_CLASS)
+	command_list->SetGraphicsRoot32BitConstants(0, 3, &renderer.camera.position[0], ROOT_CONSTANT_CAMERA_POS)
+
+	texture_handle := renderer.srv_allocator.null_gpu_handle
+	if instance.texture.resource != nil{
+		texture_handle = instance.texture.srv_gpu_handle
+	}
+	command_list->SetGraphicsRootDescriptorTable(1, texture_handle)
+	drawMesh(&renderer.frame, instance.mesh)
 }
