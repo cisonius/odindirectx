@@ -1,7 +1,7 @@
-#define GRID_CELL_SIZE          2.0    // world units between grid lines
-#define GRID_LINE_HALF_WIDTH_PX 1.5    // half-width in pixels (~3px total line width)
-#define GRID_FADE_START         14.0   // camera distance where lines start fading
-#define GRID_FADE_END           50.0   // camera distance where lines are completely gone
+#define GRID_CELL_SIZE          3.0    // world units between grid lines
+#define GRID_LINE_HALF_WIDTH_PX 1.0    // half-width in pixels (~3px total line width)
+#define GRID_FADE_START         0.0   // camera distance where lines start fading
+#define GRID_FADE_END           30.0   // camera distance where lines are completely gone
 
 #define GRID_DENSE_START        0.08   // cells-per-pixel where distant lines begin thinning
 #define GRID_DENSE_END          0.45   // cells-per-pixel where distant lines are gone
@@ -65,9 +65,7 @@ float3 toonLight(float3 normal, float4 screen_position){
         lambert = saturate(lambert + (bayerThreshold(screen_position) - 0.5) * jitter_strength);
     }
 
-    return lambert < 0.28 ? float3(0.42, 0.48, 0.68) :
-           lambert < 0.62 ? float3(0.70, 0.78, 0.92) :
-                            float3(1.0, 1.0, 1.0);
+    return lambert < 0.28 ? float3(0.42, 0.48, 0.68) : lambert < 0.62 ? float3(0.70, 0.78, 0.92) : float3(1.0, 1.0, 1.0);
 }
 
 float gridLineLevel(float2 world_xz, float spacing){
@@ -115,9 +113,7 @@ float4 main(PS_INPUT input) : SV_TARGET{
         texel = base_color_texture.Sample(base_color_sampler, input.texcoord);
     }
 
-    float3 texel_linear = input.textured > 0.5
-        ? pow(max(texel.rgb, 0.0), GAMMA_EXP)
-        : texel.rgb;
+    float3 texel_linear = input.textured > 0.5 ? pow(max(texel.rgb, 0.0), GAMMA_EXP) : texel.rgb;
     float3 lit_color = input.color.rgb * texel_linear;
     if (isToonShaded()){
         lit_color *= toonLight(input.normal, input.position);
