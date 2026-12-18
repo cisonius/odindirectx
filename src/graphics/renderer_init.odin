@@ -92,12 +92,8 @@ recreateBackBufferViews::proc(renderer: ^Renderer){
 }
 
 createCommandObjects::proc(renderer: ^Renderer){
-	for i in 0..<BACK_BUFFER_COUNT {
-		hr := renderer.device->CreateCommandAllocator(
-			.DIRECT,
-			D3D12.ICommandAllocator_UUID,
-			transmute(^rawptr)(&renderer.frame.contexts[i].command_allocator),
-		)
+	for i in 0..<BACK_BUFFER_COUNT{
+		hr := renderer.device->CreateCommandAllocator(.DIRECT, D3D12.ICommandAllocator_UUID, transmute(^rawptr)(&renderer.frame.contexts[i].command_allocator))
 		assert(hr >= 0, "Failed to create D3D12 command allocator")
 	}
 
@@ -174,9 +170,7 @@ createRootSignature::proc(renderer: ^Renderer){
 	errors: ^D3D12.IBlob
 	hr := D3D12.SerializeRootSignature(&desc, ._1, &serialized, &errors)
 
-	if errors != nil{
-		errors->Release()
-	}
+	if errors != nil{errors->Release()}
 	assert(hr >= 0, "Failed to serialize DX12 root signature")
 	defer serialized->Release()
 
@@ -205,25 +199,25 @@ create3DPipelineState::proc(renderer: ^Renderer){
 }
 
 createPixelArtTarget::proc(renderer: ^Renderer){
-	if renderer.pixel_art.scene_color != nil {
+	if renderer.pixel_art.scene_color != nil{
 		renderer.pixel_art.scene_color->Release()
 		renderer.pixel_art.scene_color = nil
 		append(&renderer.srv_allocator.free_descriptors, renderer.pixel_art.scene_srv_descriptor_index)
 	}
-	if renderer.pixel_art.history_color != nil {
+	if renderer.pixel_art.history_color != nil{
 		renderer.pixel_art.history_color->Release()
 		renderer.pixel_art.history_color = nil
 		append(&renderer.srv_allocator.free_descriptors, renderer.pixel_art.history_srv_descriptor_index)
 	}
-	if renderer.pixel_art.depth_buffer != nil {
+	if renderer.pixel_art.depth_buffer != nil{
 		renderer.pixel_art.depth_buffer->Release()
 		renderer.pixel_art.depth_buffer = nil
 	}
-	if renderer.pixel_art.rtv_heap == nil {
+	if renderer.pixel_art.rtv_heap == nil{
 		renderer.pixel_art.rtv_heap, _ = createDescriptorHeap(renderer.device, .RTV, 1, {}, "Failed to create pixel-art RTV heap")
 		renderer.pixel_art.rtv_heap->GetCPUDescriptorHandleForHeapStart(&renderer.pixel_art.rtv_handle)
 	}
-	if renderer.pixel_art.dsv_heap == nil {
+	if renderer.pixel_art.dsv_heap == nil{
 		renderer.pixel_art.dsv_heap, _ = createDescriptorHeap(renderer.device, .DSV, 1, {}, "Failed to create pixel-art DSV heap")
 		renderer.pixel_art.dsv_heap->GetCPUDescriptorHandleForHeapStart(&renderer.pixel_art.dsv_handle)
 	}
