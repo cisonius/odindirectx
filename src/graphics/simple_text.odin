@@ -4,12 +4,12 @@ import win "core:sys/windows"
 import "core:unicode/utf16"
 import "core:strings"
 
-foreign import gdi32_font_cleanup "system:Gdi32.lib"
-foreign gdi32_font_cleanup{
+foreign import gdi32 "system:Gdi32.lib"
+foreign gdi32{
     RemoveFontMemResourceEx::proc "system" (handle: win.HANDLE) -> win.BOOL ---
 }
 
-Simple_Text_Bitmap::struct{
+SimpleTextBitmap::struct{
     width, height: i32,
     pixels: [][4]u8,
 }
@@ -92,7 +92,7 @@ evictUnusedSimpleText::proc(renderer: ^Renderer){
 	}
 }
 
-rasterizeSimpleText::proc(text: string, size: i32) -> Simple_Text_Bitmap{
+rasterizeSimpleText::proc(text: string, size: i32) -> SimpleTextBitmap{
     wide := make([]u16, len(text) + 1)
     defer delete(wide)
     wide_len := utf16.encode_string(wide, text)
@@ -159,6 +159,6 @@ rasterizeSimpleText::proc(text: string, size: i32) -> Simple_Text_Bitmap{
         coverage := dib_pixels[i * 4 + 2]
         rgba[i] = [4]u8{255, 255, 255, coverage}
     }
-    return Simple_Text_Bitmap{width, height, rgba}
+    return SimpleTextBitmap{width, height, rgba}
 }
 
