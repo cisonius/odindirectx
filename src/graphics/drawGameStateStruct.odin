@@ -83,20 +83,3 @@ queueActionBarOverlay::proc(renderer: ^Renderer){
         }
     }
 }
-
-queueTexturedRectUV::proc(renderer: ^Renderer, texture: Texture, rect: Rect2D, u0, v0, u1, v1: f32){
-	left := rect.x
-	top := rect.y
-	right := rect.x + rect.width
-	bottom := rect.y + rect.height
-	white := [4]f32{1, 1, 1, 1}
-	vertices := [6]Vertex{
-		{{left, top, 0}, white, {u0, v0}, 1, {0, 0, -1}},
-		{{right, top, 0}, white, {u1, v0}, 1, {0, 0, -1}},
-		{{right, bottom, 0}, white, {u1, v1}, 1, {0, 0, -1}},
-		{{left, top, 0}, white, {u0, v0}, 1, {0, 0, -1}},
-		{{right, bottom, 0}, white, {u1, v1}, 1, {0, 0, -1}},
-		{{left, bottom, 0}, white, {u0, v1}, 1, {0, 0, -1}},
-	}
-	appendRectangleVertices(&renderer.rectangle_batch, vertices[:], texture.srv_gpu_handle)
-}
